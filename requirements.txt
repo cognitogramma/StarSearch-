@@ -1,2 +1,8 @@
+# StarSearch: Python 3.10 or newer
 numpy>=1.26
+pandas>=2.0
+pyarrow>=14
+astropy>=6.0
+scipy>=1.11
 matplotlib>=3.8
+nifty-ls>=1.0        # fast periodogram, used by the bulk scan only
