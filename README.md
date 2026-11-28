@@ -82,6 +82,17 @@ See `results/bulk_final_candidates.csv` (status = NEW CANDIDATE).
 
 First scan: catalogue check: 2 are known eclipsing binaries (our periods match theirs up to the factor 2); **ZTF 435209100016718 is in no variable-star catalogue checked** (blend with a 2.6" neighbour still to rule out). See [`results/discovery_shortlist.md`](results/discovery_shortlist.md).
 
+
+## Fixed points and convergence rate (idea from Levin 1975)
+
+`starsearch/basins.py` writes the MH kernel out as a matrix on a frequency grid. For the weak-signal
+simulated star it confirms that the posterior is the kernel's fixed point (|pi K - pi| ~ 1e-16) and measures
+the convergence rate through the second eigenvalue: random walk lambda_2 = 0.9999972 (relaxation about
+352,000 steps) vs 0.99900 with 5% jumps (about 1,000 steps), 350 times faster. Each main posterior peak holds
+15-40% of the probability but only ~2% of the starting points (its basin of attraction); 88 local peaks
+compete. Run `python scripts/basins_demo.py` (figure: `figs/basins.png`). The framing (attractive fixed
+points, multipliers, basins) follows S. A. Levin's Princeton senior thesis on iteration of analytic functions.
+
 ## Reproduce the real-data work
 
 ```bash

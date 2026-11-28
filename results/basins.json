@@ -1,0 +1,33 @@
+{
+  "random_walk": {
+    "lambda_2": 0.99999715568682,
+    "relaxation_steps": 351578.72453612793,
+    "fixed_point_residual": 1.6253037598504966e-16
+  },
+  "with_jumps": {
+    "lambda_2": 0.9990042561332868,
+    "relaxation_steps": 1004.2743253853566,
+    "fixed_point_residual": 1.2519943171388978e-15
+  },
+  "peaks": [
+    {
+      "frequency": 0.37111862115579586,
+      "period_days": 2.694556249658514,
+      "posterior_mass": 0.404898625257109,
+      "basin_fraction": 0.018581081081081082
+    },
+    {
+      "frequency": 1.3694558972625885,
+      "period_days": 0.7302170168450874,
+      "posterior_mass": 0.2634233548041548,
+      "basin_fraction": 0.01756756756756757
+    },
+    {
+      "frequency": 0.6272051368705643,
+      "period_days": 1.5943746969125492,
+      "posterior_mass": 0.1489987419342622,
+      "basin_fraction": 0.01891891891891892
+    }
+  ],
+  "n_local_maxima": 88
+}

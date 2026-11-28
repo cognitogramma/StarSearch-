@@ -123,6 +123,9 @@ function arrow(s, x, y, w) {
 const HIST_ASPECT = (() => { const b = fs.readFileSync(FIG("regII_hist.png")); return b.readUInt32BE(16) / b.readUInt32BE(20); })();
 const f3 = (v) => v.toFixed(3), f2 = (v) => v.toFixed(2);
 const pct = (v) => Math.round(v * 100) + "%";
+const SJ = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f))); } catch (e) { return null; } };
+const aspectOf = (f) => { const b = fs.readFileSync(FIG(f)); return b.readUInt32BE(16) / b.readUInt32BE(20); };
+const k = (n) => Math.round(n).toLocaleString("en-US");
 
 // =====================================================================
 // SECTION 1 — Why
@@ -310,6 +313,18 @@ divider("The Markov chain", "Building a random walk whose long-run behaviour is 
   label(s, M, 5.3, 12.1, 1.0, "The theorems guarantee the destination, not the travel time. Our experiments measure the travel time.", { fontSize: 18, italic: true, color: C.text2, fontFace: "Cambria" });
 }
 
+{
+  const B = SJ("results/basins.json");
+  if (B) {
+    const rw = B.random_walk, jp = B.with_jumps, pk = B.peaks;
+    const s = content("Fixed points and basins: why chains get trapped", "Unit 11b · from iteration theory", `Idea from S. A. Levin's Princeton senior thesis (1975) on iterating analytic functions: iterates z -> R(z) converge to an attractive fixed point at a rate set by the multiplier |R'(w)| < 1, and the starting points that end at each fixed point form its basin of attraction. For a Markov chain this is exact on distributions: the posterior is the fixed point of the kernel (pi K = pi, checked here to ${rw.fixed_point_residual.toExponential(0)}), and the distance to pi shrinks like lambda_2^n. Computed on a grid for the weak-signal star: random walk lambda_2 = ${rw.lambda_2.toFixed(7)} (relaxation ~${k(rw.relaxation_steps)} steps), with 5% jumps ${jp.lambda_2.toFixed(5)} (~${k(jp.relaxation_steps)} steps). Our random-walk chains ran 120,000 steps, a third of one relaxation time: that is why they stayed trapped.\n\nExplain it yourself: what plays the role of |R'(w)| for a Markov chain, and why does a value close to 1 mean slow convergence?`);
+    img(s, "basins.png", M, 1.5, 12.1, aspectOf("basins.png"), "Left: posterior with each main peak's basin of attraction shaded. Right: lambda_2 to the power n for the random walk and for the sampler with jumps");
+    stat(s, M, 5.55, 3.6, k(rw.relaxation_steps), "relaxation steps, random walk", C.accent3);
+    stat(s, M + 3.9, 5.55, 3.6, k(jp.relaxation_steps), "relaxation steps, with 5% jumps", C.text2);
+    label(s, M + 7.8, 5.6, 4.3, 1.2, `Each main peak holds ${Math.round(100 * pk.at(2).posterior_mass)}-${Math.round(100 * pk.at(0).posterior_mass)}% of the probability but only about ${Math.round(100 * pk.at(0).basin_fraction)}% of the starting points: ${B.n_local_maxima} peaks compete.`, { fontSize: 13, italic: true, color: C.accent5 });
+  }
+}
+
 // =====================================================================
 // SECTION 4 — Experiments
 // =====================================================================
@@ -392,11 +407,8 @@ divider("Experiments", "Two regimes × two proposals, graded against the exact g
 // =====================================================================
 // SECTION 5 — Real stars (ZTF survey + blind predictions)
 // =====================================================================
-const SJ = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f))); } catch (e) { return null; } };
 const SV = SJ("results/survey_summary.json");
 const PC = SJ("results/prediction_check.json");
-const aspectOf = (f) => { const b = fs.readFileSync(FIG(f)); return b.readUInt32BE(16) / b.readUInt32BE(20); };
-const k = (n) => Math.round(n).toLocaleString("en-US");
 if (SV) {
   section("Real stars");
   divider("Real stars", `${k(SV.n_stars)} ZTF variable stars, sampled one by one`);
@@ -558,6 +570,7 @@ section("Conclusions");
     "Roberts, G. O., Gelman, A. & Gilks, W. R. (1997). Weak convergence and optimal scaling of random walk Metropolis algorithms. Annals of Applied Probability 7, 110–120.",
     "VanderPlas, J. T. (2018). Understanding the Lomb–Scargle periodogram. ApJS 236, 16.",
     "Gregory, P. C. & Loredo, T. J. (1992). A new method for the detection of a periodic signal of unknown shape and period. ApJ 398, 146.",
+    "Levin, S. A. (1975). Topics in the theory of iteration of analytic functions of one variable and some applications. Senior thesis, Princeton University.",
   ], 14);
 }
 
