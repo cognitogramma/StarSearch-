@@ -13,7 +13,7 @@
 | TESS eclipsing binaries (Prsa+ 2022) | J/ApJS/258/16, 21" | all 38 | none |
 | OGLE (1.46 million variables, incl. Nov 2026 releases) | downloaded lists, 1" | all 38 | none |
 | SIMBAD (any published object) | TAP, 5" | all 38 | none |
-| Every VizieR catalogue, filtered for variability | VizieR-2, 2" | 31 of 38 (7 in Cygnus time out) | none |
+| Every VizieR catalogue, filtered for variability | VizieR-2, 2" | 34 of 38 (4 in Cygnus/Vulpecula time out: 638205100032696, 730202300007558, 730202300007779, 730202300035325) | none |
 
 Every one of the nine VizieR tables above passed a control test (an entry of its own is found at its own position).
 
