@@ -6,13 +6,16 @@ points is (1 - p)^((N - 3) / 2). A star passes when both halves give < 1e-6 at i
 (or at twice it, which an eclipsing binary may prefer). Artefacts driven by a few nights
 (vertical stripes in the folded curve) fail in at least one half.
 Writes results/bulk_shortlist_final.csv (grade A2 = grade A that passes)."""
+import os
 import numpy as np, pandas as pd
+BULK = os.environ.get("BULK_OUT", "results/bulk")
+TAG = "" if BULK == "results/bulk" else "_" + os.path.basename(BULK.rstrip("/"))
 from astropy.timeseries import LombScargle
 
-s = pd.read_csv("results/bulk_shortlist.csv")
+s = pd.read_csv(f"results/bulk_shortlist{TAG}.csv")
 rows = []
 for r in s[s.grade.isin(["A", "B"])].itertuples():
-    z = np.load(f"results/bulk/candidates/{r.oid}.npz")
+    z = np.load(f"{BULK}/candidates/{r.oid}.npz")
     t, y, e = z["t"], z["y"], z["e"]
     mid = np.median(t)
     best = []
@@ -26,5 +29,5 @@ x = s.merge(pd.DataFrame(rows), on="oid", how="left")
 x["final_grade"] = x.grade
 x.loc[(x.grade == "A") & (x.repeats == True), "final_grade"] = "A2"
 x.loc[(x.grade == "B") & (x.repeats == True), "final_grade"] = "B2"
-x.to_csv("results/bulk_shortlist_final.csv", index=False)
+x.to_csv(f"results/bulk_shortlist_final{TAG}.csv", index=False)
 print(x[x.grade.isin(["A", "B"])].groupby("grade").repeats.agg(["sum", "size"]))

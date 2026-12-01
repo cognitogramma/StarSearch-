@@ -21,7 +21,7 @@ from starsearch.model import LightCurve
 
 BASE = "https://irsa.ipac.caltech.edu/data/ZTF/lc/lc_dr24/"
 RAW = "data/raw/bulk"
-OUT = "results/bulk"
+OUT = os.environ.get("BULK_OUT", "results/bulk")   # set BULK_OUT to keep a new run separate
 MIN_N = 100
 SYN = 29.530589
 

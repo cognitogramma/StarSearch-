@@ -1,0 +1,12 @@
+0/field000590/ztf_000590_zr_c03_q3_dr24.parquet
+0/field000592/ztf_000592_zr_c16_q3_dr24.parquet
+0/field000638/ztf_000638_zr_c05_q1_dr24.parquet
+0/field000640/ztf_000640_zr_c16_q3_dr24.parquet
+0/field000730/ztf_000730_zr_c02_q3_dr24.parquet
+0/field000769/ztf_000769_zr_c08_q3_dr24.parquet
+0/field000590/ztf_000590_zr_c02_q3_dr24.parquet
+0/field000592/ztf_000592_zr_c16_q1_dr24.parquet
+0/field000638/ztf_000638_zr_c05_q4_dr24.parquet
+0/field000640/ztf_000640_zr_c16_q4_dr24.parquet
+0/field000730/ztf_000730_zr_c06_q3_dr24.parquet
+0/field000769/ztf_000769_zr_c10_q2_dr24.parquet

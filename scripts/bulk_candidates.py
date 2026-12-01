@@ -23,7 +23,9 @@ from starsearch.sampler import analyse
 
 SYN, SID, YEAR = 29.530589, 27.321662, 365.25
 PRI_LOG_BF, PRI_MAG = 50, 19.5
-MH_OUT, XM_OUT, SHORT = "results/bulk_candidates_mh.csv", "results/bulk_candidates_xmatch.csv", "results/bulk_shortlist.csv"
+BULK = os.environ.get("BULK_OUT", "results/bulk")          # same folder bulk_scan.py wrote
+TAG = "" if BULK == "results/bulk" else "_" + os.path.basename(BULK.rstrip("/"))
+MH_OUT, XM_OUT, SHORT = f"results/bulk_candidates_mh{TAG}.csv", f"results/bulk_candidates_xmatch{TAG}.csv", f"results/bulk_shortlist{TAG}.csv"
 MIRROR = "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?"
 CATS = {"vsx": ("B/vsx/vsx", ["Name", "Type", "Period"]), "gaia_dr3_var": ("I/358/vclassre", ["Source", "Class"]),
         "asassn": ("II/366/catv2021", ["ASASSN-V", "Type", "Per"]), "atlas": ("J/AJ/156/241/table4", ["ATOID", "Class"])}
@@ -71,7 +73,7 @@ def strict_selection():
     periods within ~5% of a day (and its harmonics) and seasonal periods (40-180 d).
     Keep: FAP < 1e-10, log Bayes factor > 20, amplitude >= 0.05 mag, 0.1 d < P < 30 d,
     frequency not within 5% of 1, 2 or 3 cycles/day, not on a lunar beat, not in the catalogue."""
-    tabs = [pd.read_parquet(f) for f in sorted(glob.glob("results/bulk/*.parquet"))]
+    tabs = [pd.read_parquet(f) for f in sorted(glob.glob(f"{BULK}/*.parquet"))]
     d = pd.concat(tabs, ignore_index=True).drop_duplicates("oid")
     f = d.f
     near_day = np.zeros(len(d), bool)
@@ -92,7 +94,7 @@ def stage_mh(deadline):
     pri = d[d.oid.isin(sel) & (d.log_bf > PRI_LOG_BF) & (d.mag < PRI_MAG)]
     sel = set(pri.oid)
     print(f"strict screen: {len(d[d.oid.isin(set(d.oid))])} scored; priority tier: {len(sel)}", flush=True)
-    paths = [p for p in sorted(glob.glob("results/bulk/candidates/*.npz"))
+    paths = [p for p in sorted(glob.glob(f"{BULK}/candidates/*.npz"))
              if int(os.path.basename(p)[:-4]) in sel and int(os.path.basename(p)[:-4]) not in done]
     print(len(done), "done,", len(paths), "to go", flush=True)
     buf = []
@@ -170,15 +172,15 @@ def stage_grade():
     d.loc[d.catalogued, "grade"] = "known"
     d = d.sort_values(["grade", "log_bf"], ascending=[True, False])
     d.to_csv(SHORT, index=False)
-    os.makedirs("figs/bulk_candidates", exist_ok=True)
+    FIGDIR = f"figs/bulk_candidates{TAG}"; os.makedirs(FIGDIR, exist_ok=True)
     for r in d[d.grade == "A"].itertuples():
-        z = np.load(f"results/bulk/candidates/{r.oid}.npz")
+        z = np.load(f"{BULK}/candidates/{r.oid}.npz")
         ph = ((z["t"] - z["t"].min()) / r.P1) % 1
         fig, ax = plt.subplots(figsize=(7, 3.4))
         ax.scatter(np.r_[ph, ph + 1], np.r_[z["y"], z["y"]], s=4, color="#2a78d6", alpha=0.55)
         ax.invert_yaxis(); ax.set_xlabel("phase"); ax.set_ylabel("r mag"); ax.spines[["top", "right"]].set_visible(False)
         ax.set_title(f"ZTF {r.oid}: P = {r.P1:.5f} d, r = {r.mag:.1f}, amp {r.amp:.2f}", fontsize=11, loc="left")
-        fig.savefig(f"figs/bulk_candidates/{r.oid}.png", dpi=130, bbox_inches="tight"); plt.close(fig)
+        fig.savefig(f"{FIGDIR}/{r.oid}.png", dpi=130, bbox_inches="tight"); plt.close(fig)
     print(d.grade.value_counts().to_dict())
 
 
