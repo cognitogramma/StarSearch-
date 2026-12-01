@@ -25,18 +25,23 @@ def cats_at(ra, dec, rad=2):
     return hits
 
 
-c = pd.read_csv("results/bulk_final_candidates.csv")
+import sys
+src = sys.argv[1] if len(sys.argv) > 1 else "results/bulk_final_candidates.csv"
+dst = sys.argv[2] if len(sys.argv) > 2 else "results/bulk_final_allcats.csv"
+c = pd.read_csv(src)
 c = c[c.eye == "convincing"]
-ra_dec = [(r.oid, *map(float, (0, 0))) for r in c.itertuples()]
-x = pd.read_csv("results/bulk_shortlist_final.csv").set_index("oid")
-def one(oid):
-    hits = cats_at(x.loc[oid, "ra"], x.loc[oid, "dec"])
+if "ra" not in c.columns:                         # older table: positions live in the shortlist
+    pos = pd.read_csv("results/bulk_shortlist_final.csv")[["oid", "ra", "dec"]]
+    c = c.merge(pos, on="oid")
+def one(row):
+    oid, ra, dec = row
+    hits = cats_at(ra, dec)
     if hits is None:
         return dict(oid=oid, n_catalogues="error", variability_catalogues="error")
     var = [f"{cid}: {title}" for cid, title in hits if KEY.search(title)]
     return dict(oid=oid, n_catalogues=len(hits), variability_catalogues=" || ".join(var))
 with ThreadPoolExecutor(2) as ex:
-    res = list(ex.map(one, c.oid))
-out = pd.DataFrame(res); out.to_csv("results/bulk_final_allcats.csv", index=False)
+    res = list(ex.map(one, zip(c.oid, c.ra, c.dec)))
+out = pd.DataFrame(res); out.to_csv(dst, index=False)
 pd.set_option("display.max_colwidth", 200)
 print(out.to_string(index=False))
