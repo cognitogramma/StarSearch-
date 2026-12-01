@@ -22,7 +22,7 @@ from starsearch.model import LightCurve
 from starsearch.sampler import analyse
 
 SYN, SID, YEAR = 29.530589, 27.321662, 365.25
-PRI_LOG_BF, PRI_MAG = 50, 19.5
+PRI_LOG_BF = float(os.environ.get("PRI_LOG_BF", 50)); PRI_MAG = float(os.environ.get("PRI_MAG", 19.5))
 BULK = os.environ.get("BULK_OUT", "results/bulk")          # same folder bulk_scan.py wrote
 TAG = "" if BULK == "results/bulk" else "_" + os.path.basename(BULK.rstrip("/"))
 MH_OUT, XM_OUT, SHORT = f"results/bulk_candidates_mh{TAG}.csv", f"results/bulk_candidates_xmatch{TAG}.csv", f"results/bulk_shortlist{TAG}.csv"
@@ -80,10 +80,10 @@ def strict_selection():
     for k in (1, 2, 3):
         near_day |= np.abs(f - k) < 0.05 * k
     moon = np.zeros(len(d), bool)
-    for m in [k + s_ / SYN for k in (1, 2, 1.0027379) for s_ in (-1, 1)]:
-        moon |= np.abs(f - m) < 0.005
+    for m in [k + s_ / SYN for k in (1, 2, 1.0027379) for s_ in (-1, 1)] + [1 / SYN, 2 / SYN, 3 / SYN, 1 / SID]:
+        moon |= np.abs(f - m) < 0.005          # beats of the day with the Moon, and the Moon's own cycle
     keep = ((d.fap < 1e-10) & (d.log_bf > 20) & (d.amp >= 0.05) & (f > 1 / 30) & (f < 10)
-            & ~near_day & ~moon & ~d.in_catalog)
+            & ~near_day & ~moon & ~d.in_catalog & d.strong)   # never looser than the first screen
     return d, set(d.oid[keep])
 
 
