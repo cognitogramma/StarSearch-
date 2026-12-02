@@ -116,5 +116,6 @@ python scripts/discovery_scan.py 300 2 && python scripts/analyze_candidates.py
 - [x] Blind predictions committed before Gaia DR4
 - [ ] Score the predictions against Gaia DR4 (after 2 Dec 2026)
 - [ ] Fix the overconfidence (noise model / tempering) and re-check calibration
-- [ ] Vet discovery candidates against VSX, Gaia DR3, ASAS-SN
+- [x] Vet discovery candidates against VSX, Gaia DR3, ASAS-SN (`results/KNOWN_CHECK.md`)
+- [ ] Catalogue the 38 new candidates in VSX: draft entries in [`results/catalogue/`](results/catalogue/README.md) (25 firm, 12 to check; 1 full package in `results/vsx_submission/`); live-VSX search and submission are by hand
 - [ ] Live demo script
