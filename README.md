@@ -14,6 +14,8 @@ observing conditions  ->  shape of the posterior  ->  behaviour of the Markov ch
 (noise, gaps, cadence)    (one peak / alias peaks)     (finds it / hops / gets stuck)
 ```
 
+**Short plain-language write-ups:** [`docs/`](docs/README.md)
+
 ## What is here
 
 | Path | Contents |
