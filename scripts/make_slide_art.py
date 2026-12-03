@@ -1,11 +1,11 @@
-"""Artwork for the slides: typeset equations, star-field backgrounds and a solar-system title image.
+"""Typeset equations for the slides.
 
 Equations are typeset with matplotlib's mathtext in the Computer Modern font (the LaTeX look),
 so no LaTeX installation is needed. Each equation is keyed by the plain-text version used in
 slides/build_talk_detailed.js; the deck swaps the text for the picture when one exists.
 
     python scripts/make_slide_art.py
-writes slides/art/eq_*.png, slides/art/equations.json, slides/art/starfield_*.png, slides/art/title_space.png
+writes slides/art/eq_*.png (ink) and eq_*_w.png (white, for dark slides), and slides/art/equations.json
 """
 import json
 from pathlib import Path
@@ -14,7 +14,6 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Ellipse, Circle
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "slides" / "art"
@@ -59,6 +58,8 @@ EQUATIONS = {
         [r"$\mathrm{downhill:}\quad 200 \times q \times \dfrac{1}{2} \;=\; 100\,q$"],
     "π K = π        ‖ μKⁿ − π ‖  ∝  λ₂ⁿ        relaxation time  =  1 / (1 − λ₂)":
         [r"$\pi K = \pi \qquad \Vert \mu K^{n} - \pi \Vert \;\propto\; \lambda_2^{\,n} \qquad \mathrm{relaxation\ time} \;=\; \dfrac{1}{1-\lambda_2}$"],
+    "α = min{1, π(f′)/π(f)}":
+        [r"$\alpha(f \to f') \;=\; \min\left\{1,\ \dfrac{\pi(f')}{\pi(f)}\right\}$"],
     "α(f → f′)  =  min{ 1,  π(f′) g(f)  /  π(f) g(f′) }":
         [r"$\alpha(f \to f') \;=\; \min\left\{1,\ \dfrac{\pi(f')\,g(f)}{\pi(f)\,g(f')}\right\}$"],
 }
@@ -66,11 +67,11 @@ EQUATIONS = {
 DPI = 300
 
 
-def render_equation(lines, path, fontsize=24):
+def render_equation(lines, path, fontsize=24, color=INK):
     fig = plt.figure(figsize=(16, 2))
     gap = 1.55 * fontsize / 72
     for i, line in enumerate(lines):
-        fig.text(0.5, 1 - (i + 0.5) * gap / 2, line, fontsize=fontsize, color=INK, ha="center", va="center")
+        fig.text(0.5, 1 - (i + 0.5) * gap / 2, line, fontsize=fontsize, color=color, ha="center", va="center")
     fig.set_size_inches(16, max(2, gap * len(lines) + 0.5))
     fig.savefig(path, dpi=DPI, transparent=True, bbox_inches="tight", pad_inches=0.04)
     plt.close(fig)
@@ -79,85 +80,12 @@ def render_equation(lines, path, fontsize=24):
     return w / DPI, h / DPI          # natural size in inches at `fontsize` pt
 
 
-def starfield(path, seed, w=13.333, h=7.5, dpi=200, band=True, darken_left=0.0):
-    rng = np.random.default_rng(seed)
-    W, H = int(w * dpi), int(h * dpi)
-    yy, xx = np.mgrid[0:H, 0:W] / max(W, H)
-    base = np.array([14, 26, 43]) / 255.0
-    img = np.ones((H, W, 3)) * base
-    # soft vignette: slightly lighter toward the upper right
-    glow = np.exp(-(((xx - 0.85) ** 2) + ((yy - 0.1) ** 2)) / 0.25)
-    img += glow[..., None] * np.array([0.03, 0.05, 0.09])
-    if band:   # faint Milky Way band across the frame
-        d = (yy - (0.62 - 0.35 * xx))
-        haze = np.exp(-(d / 0.07) ** 2) * (0.6 + 0.4 * rng.random((H, W)))
-        img += haze[..., None] * np.array([0.05, 0.06, 0.09])
-    stars = np.zeros((H, W))
-    n = int(2600 * w * h / 100)
-    xs, ys = rng.integers(0, W, n), rng.integers(0, H, n)
-    bright = rng.pareto(2.2, n) * 0.18 + 0.12
-    stars[ys, xs] = np.minimum(bright, 1.0)
-    from scipy.ndimage import gaussian_filter
-    halo = gaussian_filter(stars, 1.2) * 2.2
-    tint = np.ones((H, W, 3))
-    pick = rng.random(n)
-    cols = np.where(pick[:, None] < 0.12, [1.0, 0.82, 0.6], np.where(pick[:, None] < 0.3, [0.75, 0.85, 1.0], [1.0, 1.0, 1.0]))
-    tint[ys, xs] = cols
-    tint = np.stack([gaussian_filter(tint[..., c], 1.0) for c in range(3)], -1)
-    img += (stars + halo)[..., None] * tint
-    # a few bright stars with diffraction glow
-    for _ in range(14):
-        x0, y0 = rng.integers(0, W), rng.integers(0, H)
-        r = rng.uniform(3, 7)
-        g = np.exp(-(((np.arange(W) - x0)[None, :]) ** 2 + ((np.arange(H) - y0)[:, None]) ** 2) / (2 * r ** 2))
-        img += g[..., None] * np.array([0.9, 0.9, 1.0]) * rng.uniform(0.4, 0.9)
-    if darken_left:
-        fade = np.clip(1 - darken_left * (1 - xx / xx.max()) ** 1.5, 0, 1)
-        img = base + (img - base) * fade[..., None]
-    img = np.clip(img, 0, 1)
-    plt.imsave(path, img)
-
-
-def title_space(path):
-    """Star field plus a sketch of a solar system on the right, for the title slide."""
-    starfield(path, seed=3, darken_left=0.85)
-    im = plt.imread(path)
-    fig = plt.figure(figsize=(13.333, 7.5), dpi=200)
-    ax = fig.add_axes([0, 0, 1, 1]); ax.imshow(im, extent=[0, 13.333, 0, 7.5]); ax.set_xlim(0, 13.333); ax.set_ylim(0, 7.5); ax.axis("off")
-    cx, cy = 11.2, 5.35
-    for r, a in [(4.4, 0.06), (2.9, 0.10), (1.8, 0.18), (1.0, 0.35)]:
-        ax.add_patch(Circle((cx, cy), r * 0.55, color="#F2A33A", alpha=a * 0.35, lw=0))
-    ax.add_patch(Circle((cx, cy), 0.42, color="#F7B955", lw=0))
-    ax.add_patch(Circle((cx, cy), 0.32, color="#FFD27A", lw=0))
-    orbits = [(0.7, 0.25, "#B8B2A7", 0.07), (1.0, 0.36, "#E3B27A", 0.10), (1.4, 0.50, "#4F8FE0", 0.11),
-              (1.8, 0.64, "#D0674A", 0.09), (2.35, 0.84, "#D8B48A", 0.20), (2.9, 1.04, "#E9D3A6", 0.17)]
-    rng = np.random.default_rng(5)
-    for a, b, col, pr in orbits:
-        ax.add_patch(Ellipse((cx, cy), 2 * a, 2 * b, angle=-14, fill=False, ec="#9AA4B5", lw=0.7, alpha=0.55))
-        t = rng.uniform(0, 2 * np.pi)
-        x, y = a * np.cos(t), b * np.sin(t)
-        ang = np.deg2rad(-14)
-        px, py = cx + x * np.cos(ang) - y * np.sin(ang), cy + x * np.sin(ang) + y * np.cos(ang)
-        ax.add_patch(Circle((px, py), pr, color=col, lw=0))
-        if pr > 0.2:   # rings on the larger planets
-            ax.add_patch(Ellipse((px, py), pr * 3.2, pr * 0.9, angle=-20, fill=False, ec="#E9D3A6", lw=1.2, alpha=0.8))
-    # a variable star: a brightness curve drawn faintly along the bottom right
-    tt = np.linspace(7.6, 13.1, 600)
-    ph = ((tt - 7.6) / 1.05) % 1
-    yy = 0.78 + 0.18 * np.sin(2 * np.pi * ph) - 0.32 * np.exp(-((ph - 0.5) / 0.035) ** 2)
-    ax.plot(tt, yy, color="#F2A33A", lw=1.6, alpha=0.75)
-    fig.savefig(path, dpi=200)
-    plt.close(fig)
-
-
 if __name__ == "__main__":
     index = {}
     for i, (key, lines) in enumerate(EQUATIONS.items()):
         f = OUT / f"eq_{i:02d}.png"
         w, h = render_equation(lines, f)
-        index[key] = {"file": f.name, "w": round(w, 4), "h": round(h, 4), "pt": 24}
+        render_equation(lines, OUT / f"eq_{i:02d}_w.png", color="#FFFFFF")   # for dark slides
+        index[key] = {"file": f.name, "white": f"eq_{i:02d}_w.png", "w": round(w, 4), "h": round(h, 4), "pt": 24}
     (OUT / "equations.json").write_text(json.dumps(index, ensure_ascii=False, indent=1))
-    starfield(OUT / "starfield_section.png", seed=11)
-    starfield(OUT / "starfield_closing.png", seed=21, band=False, darken_left=0.6)
-    title_space(OUT / "title_space.png")
-    print("wrote", len(index), "equations and 3 backgrounds to", OUT)
+    print("wrote", len(index), "equations (ink and white) to", OUT)
