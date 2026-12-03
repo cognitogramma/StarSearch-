@@ -638,37 +638,65 @@ divider("Real stars", "Validation on known stars, a search of 1.7 million, and G
 // SECTION 7 — Wrap-up
 // =====================================================================
 section("Conclusions");
-// Closing recap on the star field: numbered points, the style of the first deck's "What we learned".
-function recap(title, pts, notes) {
+// Closing recap on the star field: numbered points, the style of the first deck's "What we learned",
+// with the slide's key equation (typeset) along the bottom.
+function recap(title, pts, notes, key) {
   const s = pres.addSlide({ masterName: "SECTION_DARK", sectionTitle: curSection });
   s.background = { path: ART("starfield_closing.png") };
-  s.addText(title, { x: M, y: 0.5, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 34, bold: true, color: C.background1, margin: 0, isTextBox: true });
-  const gap = pts.length > 5 ? 0.88 : 1.02;
+  s.addText("RECAP", { x: M, y: 0.28, w: 4, h: 0.3, fontSize: 12, bold: true, charSpacing: 3, color: C.accent1, margin: 0, isTextBox: true });
+  s.addText(title, { x: M, y: 0.55, w: 12, h: 0.85, fontFace: "Cambria", fontSize: 34, bold: true, color: C.background1, margin: 0, isTextBox: true });
+  const gap = key ? 1.0 : 1.12;
   pts.forEach((p, i) => {
-    const y = 1.55 + i * gap;
+    const y = 1.6 + i * gap;
     s.addShape(pres.shapes.OVAL, { x: M, y: y + 0.04, w: 0.46, h: 0.46, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "number circle" });
     s.addText(String(i + 1), { x: M, y: y + 0.04, w: 0.46, h: 0.46, fontSize: 15, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true });
-    label(s, M + 0.7, y, 11.4, 0.4, [{ text: p[0] + "   ", options: { bold: true, color: C.accent1 } }, { text: p[1], options: { bold: true } }], { fontSize: 18, color: C.background1 });
-    label(s, M + 0.7, y + 0.4, 11.4, 0.45, p[2], { fontSize: 14, color: "C9D1DE" });
+    label(s, M + 0.7, y, 11.4, 0.42, [{ text: p[0] + "   ", options: { bold: true, color: C.accent1 } }, { text: p[1], options: { bold: true } }], { fontSize: 18, color: C.background1 });
+    label(s, M + 0.7, y + 0.42, 11.4, 0.5, p[2], { fontSize: 15, color: "C9D1DE" });
   });
+  if (key) eq(s, M, 5.75, 12.1, 0.95, key, 22);
   s.addNotes(notes);
   return s;
 }
-recap("Recap: our problem", [
-  ["The question.", "When can a Markov chain find a star’s period, and when does it get lost?", "A variable star repeats its brightness cycle; the period tells us what kind of star it is."],
-  ["The data.", "Noisy brightness snapshots on scattered nights, never a continuous movie.", "A simulated star on 40 nights to test the method, then ZTF stars with up to 2,750 days of data."],
-  ["The target.", "The posterior p(f | data) ∝ prior(f) × likelihood(data | f).", "Wave heights, average brightness and camera offsets are integrated out exactly, so one sample is one frequency."],
-  ["Why it is hard.", "Needle-thin peaks separated by deep valleys.", "Daily aliases at 1 ± f, half and double periods: 39,544 local peaks for one real star."],
-  ["Why not a grid.", "The posterior is p = C·φ, and C, one over the evidence, is not available.", "A 275,000-point grid took 145 s and still missed the winning peak’s shape. MH needs only ratios of φ."],
-], "Recap of the problem. The question: when can a Markov chain recover a star's period from snapshots, and when does it get lost. The data are noisy snapshots on scattered nights. The target is the posterior over frequency, prior times likelihood, with everything except frequency integrated out exactly. That posterior is hard: tens of thousands of needle-thin peaks from aliases and half or double periods. And like the polymer in the course notes, it is known only up to a constant, so we sample it with Metropolis–Hastings instead of normalising it.\n\nExplain it yourself: why does observing only at night create a peak at 1 − f?");
-recap("Recap: Metropolis–Hastings, start to finish", [
-  ["The step.", "Propose f′, accept with α = min{1, π(f′)q(f | f′) / π(f)q(f′ | f)}, else stay.", "Record the current frequency every step, even after a rejection. Only a ratio is used, so C cancels."],
-  ["Why it is right.", "Detailed balance makes the posterior the stationary distribution.", "So the share of steps near a period estimates that period’s probability: the period and how sure we are."],
-  ["Tuning.", "Small steps of 2.4 × the peak width, about 44% accepted.", "Too small crawls, too big is always rejected; 2.4× gave the most effective samples per step."],
-  ["When it fails.", "Stationary is not converged: small steps get trapped on one peak.", "The second eigenvalue of the transition matrix: about 350,000 steps to forget the start."],
-  ["The fix.", "30% aimed jumps plus the Hastings ratio g(f) / g(f′).", "Jumps to periodogram peaks, ½f, 2f and daily aliases cut it to about 1,000 steps; without the ratio, chains agree on the wrong answer."],
-  ["The checks.", "Several chains from spread-out starts, R-hat, ESS, and an answer computed another way.", "On real stars: 93.8% of known periods recovered, and Gaia DR4 flags 36 of our 38 candidates as variable."],
-], "Recap of Metropolis–Hastings, in the order of the talk. One step: propose, compare with the acceptance ratio, move or stay, and record. Detailed balance makes the posterior stationary, so time spent near a period estimates its probability. The step size was tuned to 2.4 times the peak width. But stationary is not converged: small steps get trapped, and the second eigenvalue says about 350,000 steps to forget the start. The fix is aimed jumps with the Hastings correction, about 1,000 steps, and the correction is essential. Finally we check: several chains, R-hat, effective samples, and an independent answer; on real stars, known periods and Gaia DR4.\n\nExplain it yourself: walk through one MH step out loud, from proposal to recording.");
+recap("Our problem", [
+  ["The question.", "When can a Markov chain find a star’s period, and when does it get lost?", "A variable star repeats a brightness cycle; its period tells us what kind of star it is and how it behaves."],
+  ["The data.", "Noisy brightness snapshots on scattered nights, never a continuous movie.", "Between two snapshots the star may have completed part of a cycle, or several extra cycles."],
+  ["The test bed.", "Two simulated stars with a known 2.7-day period.", "Regime I: 120 points, a strong signal. Regime II: 40 nights, a weak signal. Because we know the answer, we can grade the chain."],
+  ["The real thing.", "ZTF light curves: 1.7 million stars, about 1,000 snapshots each.", "The same sampler, run on real stars, to recover known periods and search for new variables."],
+], "Recap, part one: the problem. A variable star is a clock we only see through scattered, noisy snapshots. We asked when a Markov chain can read that clock, and when it gets lost. We tested on simulated stars where we know the answer, then on 1.7 million real stars from ZTF.\n\nExplain it yourself: why can't we just connect the dots to read off the period?");
+recap("What we sampled", [
+  ["One sample.", "One frequency f of the star, in cycles per day.", "The 40 measurements stay fixed; only our guess for the frequency moves from step to step."],
+  ["The model.", "A repeating wave plus Gaussian noise: one harmonic for the simulations, three for real stars.", "Real stars also get a noise scale s and a zero point for each camera chip."],
+  ["The target.", "The posterior p(f | data) ∝ prior(f) × likelihood(data | f).", "Wave heights, average brightness and offsets enter linearly, so they are integrated out exactly: a one-dimensional target."],
+  ["Its shape.", "Needle-thin peaks separated by deep valleys.", "Aliases at 1 ± f from observing at night, half and double periods: 39,544 local peaks for one real star."],
+], "Recap, part two: the distribution we sampled. One sample is one frequency. The model is a repeating wave plus noise, and everything except frequency is integrated out exactly. What is left is a one-dimensional posterior full of needle-thin peaks. Like the polymer in the course notes, it is known only up to a constant C.\n\nExplain it yourself: why does integrating out the wave heights make the sampler's job easier?",
+  "p(x)  =  C · φ(x)        φ is computable,  C is not");
+recap("The Metropolis–Hastings step", [
+  ["Propose.", "From the current frequency f, suggest a new one f′.", "A small Gaussian step most of the time, or occasionally a long jump."],
+  ["Compare.", "Compute the acceptance probability α from a ratio of posterior heights.", "Only φ(f′)/φ(f) is needed, so the unknown constant C cancels and is never computed."],
+  ["Accept or stay.", "Move to f′ with probability α; otherwise stay at f.", "Uphill moves are always accepted; downhill moves are accepted in proportion to the height ratio."],
+  ["Record.", "Write down the current frequency every step, even after a rejection.", "Small steps were tuned to 2.4 × the peak width, about 44% accepted: the most effective samples per step."],
+], "Recap, part three: one step of Metropolis–Hastings. Propose, compare using a ratio, accept or stay, and record. Because only a ratio is used, we never need the normalising constant. The step size was tuned to 2.4 times the peak width.\n\nExplain it yourself: why must a rejected proposal be recorded as a repeat of the current frequency?",
+  "General rule:   α(f → f′)  =  min{ 1,  π(f′) q(f | f′)  /  π(f) q(f′ | f) }");
+recap("Why it gives the right answer", [
+  ["Detailed balance.", "The flow from f to f′ equals the flow back, for every pair.", "Twice the density means twice as many visitors, but half the acceptance going back down: equal flows."],
+  ["Stationarity.", "So the posterior is the stationary distribution of the chain.", "If the frequencies already follow the posterior, one more step keeps them following it."],
+  ["Convergence.", "The chain can reach every frequency and has no forced cycles.", "Irreducible and aperiodic, so it converges to the posterior from any starting point, eventually."],
+  ["Time = probability.", "The share of steps near a period estimates that period’s probability.", "We get the period and how sure we are, not a single guess. On the simulated star: 41% exact, 45% measured."],
+], "Recap, part four: why Metropolis–Hastings is right. The acceptance rule makes probability flow equally both ways between any two frequencies. That is detailed balance, and it makes the posterior stationary. Because the chain is irreducible and aperiodic, it converges there. So counting visits estimates probabilities.\n\nExplain it yourself: what does 'eventually' hide?",
+  "π(f) K(f → f′)  =  π(f′) K(f′ → f)");
+recap("When it fails, and the fix", [
+  ["Stationary ≠ converged.", "With small steps only, each chain gets trapped on the peak it starts near.", "Crossing a valley means proposing frequencies with almost zero posterior; those are almost always rejected."],
+  ["How long is too long.", "The second eigenvalue λ₂ of the transition matrix sets the time to forget the start.", "Small steps only: about 350,000 steps. Four chains disagree, and R-hat catches it."],
+  ["Aimed jumps.", "30% of moves jump to likely frequencies: periodogram peaks, ½f, 2f, aliases.", "The time to forget the start drops to about 1,000 steps."],
+  ["The Hastings correction.", "The jump machine is lopsided, so we multiply by g(f)/g(f′).", "Without it the chains still agree (R-hat 1.00), but on the wrong answer: 58% vs the exact 44%."],
+], "Recap, part five: the failure and the fix. A correct chain can still be useless: small steps get trapped, and the second eigenvalue says 350,000 steps to forget the start. Aimed jumps fix that, down to about 1,000 steps, and the Hastings correction keeps the answer exact. Without the correction, chains agree on the wrong answer.\n\nExplain it yourself: why doesn't agreement between chains prove correctness?",
+  "α(f → f′)  =  min{ 1,  π(f′) g(f)  /  π(f) g(f′) }");
+recap("How we checked, and what we found", [
+  ["Several chains.", "3–4 chains per star from spread-out starts, first 20% dropped as warm-up.", "If a chain is trapped, the chains disagree."],
+  ["Diagnostics.", "Split R-hat, effective sample size, and an answer computed another way.", "The exact grid for simulated stars; direct integration around each peak for real stars."],
+  ["Known stars.", "93.8% of 60,000 catalogued pulsating-star periods recovered; median R-hat 1.003.", "The probabilities are overconfident (97% stated, 88% right): a limit of the model, not the sampler."],
+  ["New stars.", "1.7 million stars screened, 38 candidates not in any catalogue we checked.", "Gaia DR4 flags 36 of the 38 as variable, and 16 of 17 eclipsing-binary periods agree."],
+], "Recap, part six: checking and results. Several chains, R-hat, effective samples, and an independent answer. On known stars the sampler recovered 93.8% of periods. On the search, 38 candidates, and Gaia DR4 independently flags 36 of them as variable.\n\nExplain it yourself: which check would have caught a missing Hastings correction?");
 {
   const s = content("References", "Sources", "Check each reference against the original before the final presentation.");
   body(s, M, 1.6, 12.1, 5.2, [
