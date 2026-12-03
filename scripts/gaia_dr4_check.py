@@ -1,8 +1,7 @@
 """Is each new candidate in Gaia DR4's variability results?
 
 Usage: python scripts/gaia_dr4_check.py
-Uploads the candidate positions to the Gaia archive (ESA TAP), matches gaiadr4.gaia_source
-within 2", and joins gaiadr4.vari_summary (in_vari_* flags) and, when present, the
+Cone-searches gaiadr4.gaia_source (ESA archive TAP) within 2\" of each candidate, and joins gaiadr4.vari_summary (in_vari_* flags) and, when present, the
 classifier result. Writes results/gaia_dr4_check.csv. The archive rate-limits anonymous
 users heavily in the first days after the release, so every request retries with backoff."""
 import io, json, time, urllib.parse, urllib.request
@@ -53,11 +52,14 @@ def main():
     tabs = tap("SELECT table_name FROM tap_schema.tables WHERE table_name LIKE 'gaiadr4.vari%'")
     names = set(tabs.table_name)
     print(sorted(names))
-    up = cand[["oid", "ra", "dec"]].astype({"oid": "int64"})
-    m = tap("""SELECT c.oid, g.source_id, g.phot_g_mean_mag,
-                      DISTANCE(POINT(c.ra, c.dec), POINT(g.ra, g.dec)) * 3600 AS sep_arcsec, g.phot_variable_flag
-               FROM tap_upload.cand AS c JOIN gaiadr4.gaia_source AS g
-               ON 1 = CONTAINS(POINT(g.ra, g.dec), CIRCLE(c.ra, c.dec, 2.0 / 3600))""", up)
+    parts = []                         # one cone per star: a joined upload times out on the busy archive
+    for r in cand.itertuples():
+        g = tap(f"""SELECT source_id, phot_g_mean_mag, phot_variable_flag,
+                    DISTANCE(POINT({r.ra}, {r.dec}), POINT(ra, dec)) * 3600 AS sep_arcsec
+                    FROM gaiadr4.gaia_source WHERE 1 = CONTAINS(POINT(ra, dec), CIRCLE({r.ra}, {r.dec}, {2.0 / 3600}))""")
+        g["oid"] = r.oid; parts.append(g)
+        print(r.oid, len(g), flush=True)
+    m = pd.concat(parts, ignore_index=True)
     m = m.sort_values("sep_arcsec").drop_duplicates("oid")
     ids = ",".join(str(s) for s in m.source_id)
     vs = tap(f"SELECT * FROM gaiadr4.vari_summary WHERE source_id IN ({ids})")
