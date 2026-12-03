@@ -163,7 +163,7 @@ divider("Why Metropolis–Hastings?", "The intuition first, then the maths",
   const s = content("Every possible period gets a score", "The posterior",
     "For one real star, this is the score of every possible frequency (one over the period), given the data. That score is the posterior: how believable each period is. Left: the whole range, on a log scale. There are about forty thousand local peaks: aliases from the daily observing rhythm, half and double periods, noise. Right: zoom into the winning spike. It is only a few millionths of a cycle per day wide. The blue histogram is where the MH chain spent its time; the black curve is the exact answer. They match. That is the point of MH: the time the chain spends at each period IS the probability of that period.");
   img(s, "landscape.png", M, 1.55, 12.1, aspectOf("landscape.png"), "Posterior over frequency for a real star with a zoom on the top peak");
-  label(s, M, 5.75, 12.1, 0.9, `Real star ADHK J184333.95−010809.1: ${k(L.n_local_maxima)} local peaks, one winner. The chain's histogram (blue) matches the exact posterior (black): time spent at a period = its probability.`, { fontSize: 15, color: C.accent5 });
+  label(s, M, 5.75, 12.1, 0.9, `Real star AKDH J184333.95−010809.1: ${k(L.n_local_maxima)} local peaks, one winner. The chain's histogram (blue) matches the exact posterior (black): time spent at a period = its probability.`, { fontSize: 15, color: C.accent5 });
 }
 
 // ============================ 5. Three options ============================
@@ -286,9 +286,9 @@ divider("Searching for new stars", "1.7 million stars → 38 candidates",
 // ============================ 13. Gallery ============================
 {
   const s = content("38 candidate new variable stars", "Results",
-    "Six of the 38, each folded at the period MH found: all the snapshots stacked on one cycle. Top row: eclipsing binaries, two stars orbiting each other, dipping when one passes in front. Bottom right two: shorter, smoother cycles, either contact binaries or pulsating stars. The names are IAU-style: our catalogue acronym ADHK, then J and the star's position in the sky.");
+    "Six of the 38, each folded at the period MH found: all the snapshots stacked on one cycle. Top row: eclipsing binaries, two stars orbiting each other, dipping when one passes in front. Bottom right two: shorter, smoother cycles, either contact binaries or pulsating stars. The names are IAU-style: our catalogue acronym AKDH, then J and the star's position in the sky.");
   img(s, "gallery.png", M + 0.9, 1.4, 10.3, aspectOf("gallery.png"), "Six candidate variable stars folded at their periods");
-  label(s, M, 6.38, 12.1, 0.4, "24 eclipsing binaries · 14 contact binaries or pulsators · named ADHK J<position>", { fontSize: 14, color: C.accent5, align: "center" });
+  label(s, M, 6.38, 12.1, 0.4, "24 eclipsing binaries · 14 contact binaries or pulsators · named AKDH J<position>", { fontSize: 14, color: C.accent5, align: "center" });
 }
 
 // ============================ 14. Limits ============================
@@ -327,8 +327,8 @@ divider("Searching for new stars", "1.7 million stars → 38 candidates",
   body(s, M, 1.6, 12.1, 3.6, [
     "Score our 3,085 blind period predictions, committed before Gaia DR4 (Dec 2026)",
     "Check the 38 candidates against Gaia DR4 and the live VSX site",
-    "Submit to VSX, the international variable star index, starting with ADHK J184333.95−010809.1",
-    "Publish the ADHK catalogue with a permanent DOI",
+    "Submit to VSX, the international variable star index, starting with AKDH J184333.95−010809.1",
+    "Publish the AKDH catalogue with a permanent DOI",
   ], 19);
   label(s, M, 5.6, 12.1, 1.0, "Data: Zwicky Transient Facility (public), Gaia DR3. Code: github.com/cognitogramma/StarSearch-. Code and analysis developed with AI assistance (Claude, ChatGPT).", { fontSize: 13, color: C.accent5 });
 }

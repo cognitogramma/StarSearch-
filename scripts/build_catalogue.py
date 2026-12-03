@@ -1,4 +1,4 @@
-"""Build the ADHK catalogue of candidate new variable stars (catalogue/ADHK_candidates_v1.csv).
+"""Build the AKDH catalogue of candidate new variable stars (catalogue/AKDH_candidates_v1.csv).
 
 Sources: the 10 + 27 candidates marked NEW in the bulk and northern scans, and the first
 candidate from the discovery scan (ZTF 435209100016718). Designations follow the IAU
@@ -6,7 +6,7 @@ convention: acronym + "J" + J2000 coordinates, truncated (not rounded)."""
 import math
 import pandas as pd
 
-ACR = "ADHK"
+ACR = "AKDH"
 
 
 def designation(ra, dec):
@@ -66,6 +66,6 @@ out = pd.DataFrame({
     "scan": c.scan,
 }).sort_values("ra_deg").reset_index(drop=True)
 assert out.designation.is_unique and len(out) == 38, len(out)
-out.to_csv("catalogue/ADHK_candidates_v1.csv", index=False)
+out.to_csv("catalogue/AKDH_candidates_v1.csv", index=False)
 print(out[["designation", "period_d", "r_mag", "class"]].to_string())
 print(out["class"].value_counts())

@@ -1,6 +1,6 @@
 """Figures for the short talk (slides/build_talk.js).
 
-figs/landscape.png  the period posterior of a real star (ADHK J184333.95-010809.1), with the
+figs/landscape.png  the period posterior of a real star (AKDH J184333.95-010809.1), with the
                     MH chain's samples, plus how many likelihood evaluations a grid would need
 figs/gallery.png    six of the 38 candidates, folded at their MH period
 """
@@ -59,7 +59,7 @@ ax[1].set_title("Zoom on the winning spike", loc="left", fontweight="bold"); ax[
 for p in ax[1].patches: p.set_height(p.get_height())
 fig.tight_layout(); fig.savefig("figs/landscape.png", dpi=170); plt.close(fig)
 
-info = dict(star="ADHK J184333.95-010809.1", ztf_oid=435209100016718, N=int(len(t)), T_days=float(lc.T),
+info = dict(star="AKDH J184333.95-010809.1", ztf_oid=435209100016718, N=int(len(t)), T_days=float(lc.T),
             grid_points=int(len(grid)), grid_seconds=round(t_grid, 1),
             mh_evaluations=int(n_mh), mh_seconds=round(t_mh, 1),
             P1=float(1 / r["f1"]), p1=float(r["p1"]), P1_sd=float(r["sd1"] / r["f1"] ** 2), rhat=float(r["rhat"]),
@@ -69,7 +69,7 @@ json.dump(info, open("results/talk_landscape.json", "w"), indent=2)
 print(json.dumps(info, indent=2))
 
 # ---------- 2. gallery of six candidates ----------
-cat = pd.read_csv("catalogue/ADHK_candidates_v1.csv")
+cat = pd.read_csv("catalogue/AKDH_candidates_v1.csv")
 def find_lc(oid):
     for dd in ("results/bulk/candidates", "results/bulk_north/candidates"):
         p = f"{dd}/{oid}.npz"

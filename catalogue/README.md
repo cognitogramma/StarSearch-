@@ -1,21 +1,21 @@
-# ADHK catalogue of candidate variable stars, version 1
+# AKDH catalogue of candidate variable stars, version 1
 
 38 candidate variable stars found in public Zwicky Transient Facility (ZTF) r-band
 photometry (2018–2025). None of them is in any of the variable-star catalogues we searched.
-File: `ADHK_candidates_v1.csv`, built by `scripts/build_catalogue.py`.
+File: `AKDH_candidates_v1.csv`, built by `scripts/build_catalogue.py`.
 
 **Status: candidates.** No moderator or referee has verified them yet.
 
 ## Designations
-`ADHK Jhhmmss.ss±ddmmss.s` gives the J2000 (ICRS) position, truncated rather than rounded,
-following the IAU recommendations for naming new objects. The acronym ADHK was free in the
+`AKDH Jhhmmss.ss±ddmmss.s` gives the J2000 (ICRS) position, truncated rather than rounded,
+following the IAU recommendations for naming new objects. The acronym AKDH was free in the
 IAU Dictionary of Nomenclature of Celestial Objects (checked December 2026). It has not been
 registered yet.
 
 ## Columns
 | Column | Meaning |
 |---|---|
-| `designation` | ADHK name |
+| `designation` | AKDH name |
 | `ra_deg`, `dec_deg`, `ra_hms`, `dec_dms` | Position (J2000/ICRS), from ZTF |
 | `ztf_oid` | ZTF object ID (r band) |
 | `gaia_dr3_source_id` | Gaia DR3 counterpart, matched within 1″ |
@@ -48,7 +48,7 @@ registered yet.
   the catalogue period about 88% of the time in a 60,000-star validation.
 - **Eclipsing periods.** For eclipsing binaries the orbital period may be twice `period_d`.
 - **Unfinished checks.**
-  - Only one star (ADHK J184333.95−010809.1) has been checked on the live VSX website.
+  - Only one star (AKDH J184333.95−010809.1) has been checked on the live VSX website.
   - ASAS-SN could not be searched.
   - Gaia DR4 has not been checked yet.
 
