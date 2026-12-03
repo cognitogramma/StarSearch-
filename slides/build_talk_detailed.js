@@ -32,7 +32,7 @@ const HEX = { navy: "0E1A2B", amber: "F2A33A", blue: "2A78D6", orange: "EB6834",
 // ---------------- layouts ----------------
 pres.defineSlideMaster({
   title: "TITLE_DARK",
-  background: { color: C.text2 },
+  background: { path: path.join(__dirname, "art", "title_space.png") },
   objects: [
     { placeholder: { options: { name: "title", type: "title", x: M, y: 2.3, w: 11.5, h: 1.6, fontFace: "Cambria", fontSize: 44, bold: true, color: C.background1, valign: "bottom", align: "left" }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: M, y: 4.1, w: 11.5, h: 1.2, fontSize: 20, color: C.accent1, valign: "top" }, text: "" } },
@@ -40,7 +40,7 @@ pres.defineSlideMaster({
 });
 pres.defineSlideMaster({
   title: "SECTION_DARK",
-  background: { color: C.text2 },
+  background: { path: path.join(__dirname, "art", "starfield_section.png") },
   objects: [
     { placeholder: { options: { name: "title", type: "title", x: M, y: 2.6, w: 11.5, h: 1.2, fontFace: "Cambria", fontSize: 40, bold: true, color: C.background1, valign: "bottom", align: "left" }, text: "" } },
     { placeholder: { options: { name: "body", type: "body", x: M, y: 3.95, w: 11.5, h: 1.0, fontSize: 20, color: C.accent1, valign: "top" }, text: "" } },
@@ -96,8 +96,20 @@ function rich(text) {
 function card(s, x, y, w, h, name) {
   s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h, rectRadius: 0.08, fill: { color: C.background2 }, line: { color: C.background2 }, objectName: name || "card" });
 }
+// Equations are typeset images (scripts/make_slide_art.py, Computer Modern via matplotlib mathtext),
+// looked up by their plain text; anything without an image falls back to text.
+const ART = (n) => path.join(__dirname, "art", n);
+const EQ = (() => { try { return JSON.parse(fs.readFileSync(ART("equations.json"), "utf8")); } catch (e) { return {}; } })();
 function eq(s, x, y, w, h, text, size) {
   card(s, x, y, w, h, "equation card");
+  const e = EQ[text];
+  if (e) {
+    let sc = (size || 22) / e.pt;                       // match the requested point size
+    sc = Math.min(sc, (w - 0.5) / e.w, (h - 0.14) / e.h);  // but always fit inside the card
+    const iw = e.w * sc, ih = e.h * sc;
+    s.addImage({ path: ART(e.file), x: x + (w - iw) / 2, y: y + (h - ih) / 2, w: iw, h: ih, altText: text, objectName: "equation" });
+    return;
+  }
   s.addText(rich(text), { x: x + 0.25, y, w: w - 0.5, h, fontFace: "Cambria", fontSize: size || 22, color: C.text1, valign: "middle", align: "center", isTextBox: true, objectName: "equation" });
 }
 function body(s, x, y, w, h, items, size) {
@@ -169,7 +181,7 @@ function takeaway(s, y, text) {
 section("Why this problem");
 {
   const s = pres.addSlide({ masterName: "TITLE_DARK", sectionTitle: curSection });
-  s.addText("Recovering Stellar Periods with Metropolis–Hastings", { placeholder: "title" });
+  s.addText("Recovering Stellar Periods\nwith Metropolis–Hastings", { placeholder: "title" });
   s.addText("When can a Markov chain find the rhythm of a variable star, and when does it get lost?", { placeholder: "body" });
   s.addText("Stochastic Processes · Final project · Fall 2026", { x: M, y: 6.6, w: 8, h: 0.4, fontSize: 14, color: "9AA4B5", margin: 0, isTextBox: true });
   s.addNotes("Opening line: a star that brightens and dims on a schedule is a clock. We get to read that clock only through a few noisy glimpses. This project asks how a random walk can recover the clock's period, when that random walk fails, and what happens when we point it at 1.7 million real stars.");
@@ -628,6 +640,7 @@ divider("Real stars", "Validation on known stars, a search of 1.7 million, and G
 section("Conclusions");
 {
   const s = pres.addSlide({ masterName: "SECTION_DARK", sectionTitle: curSection });
+  s.background = { path: ART("starfield_closing.png") };
   s.addText("What we learned", { x: M, y: 0.6, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 36, bold: true, color: C.background1, margin: 0, isTextBox: true });
   const pts = [["Detailed balance guarantees the destination, not the travel time.", "Every chain had the posterior as its stationary distribution; small steps alone still needed ≈350,000 steps to forget the start."],
     ["The posterior's shape decides whether a chain works.", "Needle-thin peaks and deep valleys trap a random walk. On real stars there are tens of thousands of peaks."],
