@@ -12,8 +12,8 @@ Every candidate has a DR4 source within 0.18". Per-star table: `results/gaia_dr4
 **So most of the 38 are no longer new.** 36 are in DR4's variability tables; for 27 of them Gaia also
 published a type. VSX imported Gaia DR3's eclipsing binaries, so these will probably reach VSX from Gaia too.
 
-**Agreement where both of us measured a period** (DR4 eclipsing-binary table, 18 stars):
-* 14 agree with ours to better than 1e-4 relative.
+**Agreement where both of us measured a period** (DR4 eclipsing-binary table, 17 stars):
+* 13 agree with ours to better than 1e-4 relative.
 * 3 are DR4 at twice our period (590202300054447, 769208300094338, 435209100016718): equal eclipses,
   where Gaia's two-Gaussian model takes the twin-star orbit 2P. Our notes already list 2P as possible.
 * 1 disagrees: 730202300035325, DR4 0.4936 d vs our 1.7459 d. Our fold at 1.7459 d is a clean single
@@ -30,4 +30,4 @@ published a type. VSX imported Gaia DR3's eclipsing binaries, so these will prob
 **What is still ours to report:**
 * The 2 stars DR4 did not detect as variable.
 * The 9 DR4 flagged without a type or period: ZTF gives the first classification and period.
-* Periods for the 27 classified stars where DR4 gave none (9 stars) or a different one (4 stars).
+* Periods for the 27 classified stars where DR4 gave no period (10 stars), plus the one where DR4's period looks wrong.
