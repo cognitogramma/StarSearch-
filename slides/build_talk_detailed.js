@@ -638,24 +638,37 @@ divider("Real stars", "Validation on known stars, a search of 1.7 million, and G
 // SECTION 7 — Wrap-up
 // =====================================================================
 section("Conclusions");
-{
+// Closing recap on the star field: numbered points, the style of the first deck's "What we learned".
+function recap(title, pts, notes) {
   const s = pres.addSlide({ masterName: "SECTION_DARK", sectionTitle: curSection });
   s.background = { path: ART("starfield_closing.png") };
-  s.addText("The power of Metropolis–Hastings", { x: M, y: 0.55, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 36, bold: true, color: C.background1, margin: 0, isTextBox: true });
-  const pts = [["It samples a distribution we can never normalise.", "Only the ratio φ(f′)/φ(f) is needed. The evidence, like the partition function in the polymer example, cancels and is never computed."],
-    ["Time spent at a period is its probability.", "The share of steps near each period estimates its posterior probability, so we get the period and how sure we are, not one guess."],
-    ["Detailed balance guarantees the destination.", "One acceptance rule makes the posterior the stationary distribution of the chain, for any proposal we choose."],
-    ["We are free to design the moves.", "Aimed jumps cut the time to forget the start from ≈350,000 steps to ≈1,000; the Hastings ratio keeps the answer exact."],
-    ["It scales from one star to 1.7 million.", "About 10,000 evaluations per star instead of a grid of 275,000: 38 candidates, 36 confirmed variable by Gaia DR4."]];
+  s.addText(title, { x: M, y: 0.5, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 34, bold: true, color: C.background1, margin: 0, isTextBox: true });
+  const gap = pts.length > 5 ? 0.88 : 1.02;
   pts.forEach((p, i) => {
-    const y = 1.65 + i * 1.02;
-    s.addShape(pres.shapes.OVAL, { x: M, y: y + 0.05, w: 0.5, h: 0.5, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "number circle" });
-    s.addText(String(i + 1), { x: M, y: y + 0.05, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true });
-    label(s, M + 0.75, y, 11.3, 0.45, p[0], { fontSize: 19, bold: true, color: C.background1 });
-    label(s, M + 0.75, y + 0.43, 11.3, 0.55, p[1], { fontSize: 15, color: "C9D1DE" });
+    const y = 1.55 + i * gap;
+    s.addShape(pres.shapes.OVAL, { x: M, y: y + 0.04, w: 0.46, h: 0.46, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "number circle" });
+    s.addText(String(i + 1), { x: M, y: y + 0.04, w: 0.46, h: 0.46, fontSize: 15, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true });
+    label(s, M + 0.7, y, 11.4, 0.4, [{ text: p[0] + "   ", options: { bold: true, color: C.accent1 } }, { text: p[1], options: { bold: true } }], { fontSize: 18, color: C.background1 });
+    label(s, M + 0.7, y + 0.4, 11.4, 0.45, p[2], { fontSize: 14, color: "C9D1DE" });
   });
-  s.addNotes("A recap of Metropolis–Hastings and why it is powerful. One: like the polymer in the course notes, our posterior is p = C·φ with C impossible to compute, and MH only ever uses ratios of φ, so C cancels. Two: the chain spends time at each period in proportion to its probability, so counting visits turns a best guess into a probability. Three: detailed balance makes the posterior the stationary distribution, whatever proposal we use. Four: that freedom lets us design smart moves; aimed jumps made the chain about 350 times faster, and the Hastings correction keeps it exact. Five: because it spends effort only where the probability is, it scaled to 1.7 million stars, and Gaia DR4 independently confirmed 36 of our 38 candidates.\n\nExplain it yourself: which of these five would still hold if the proposal were not symmetric?");
+  s.addNotes(notes);
+  return s;
 }
+recap("Recap: our problem", [
+  ["The question.", "When can a Markov chain find a star’s period, and when does it get lost?", "A variable star repeats its brightness cycle; the period tells us what kind of star it is."],
+  ["The data.", "Noisy brightness snapshots on scattered nights, never a continuous movie.", "A simulated star on 40 nights to test the method, then ZTF stars with up to 2,750 days of data."],
+  ["The target.", "The posterior p(f | data) ∝ prior(f) × likelihood(data | f).", "Wave heights, average brightness and camera offsets are integrated out exactly, so one sample is one frequency."],
+  ["Why it is hard.", "Needle-thin peaks separated by deep valleys.", "Daily aliases at 1 ± f, half and double periods: 39,544 local peaks for one real star."],
+  ["Why not a grid.", "The posterior is p = C·φ, and C, one over the evidence, is not available.", "A 275,000-point grid took 145 s and still missed the winning peak’s shape. MH needs only ratios of φ."],
+], "Recap of the problem. The question: when can a Markov chain recover a star's period from snapshots, and when does it get lost. The data are noisy snapshots on scattered nights. The target is the posterior over frequency, prior times likelihood, with everything except frequency integrated out exactly. That posterior is hard: tens of thousands of needle-thin peaks from aliases and half or double periods. And like the polymer in the course notes, it is known only up to a constant, so we sample it with Metropolis–Hastings instead of normalising it.\n\nExplain it yourself: why does observing only at night create a peak at 1 − f?");
+recap("Recap: Metropolis–Hastings, start to finish", [
+  ["The step.", "Propose f′, accept with α = min{1, π(f′)q(f | f′) / π(f)q(f′ | f)}, else stay.", "Record the current frequency every step, even after a rejection. Only a ratio is used, so C cancels."],
+  ["Why it is right.", "Detailed balance makes the posterior the stationary distribution.", "So the share of steps near a period estimates that period’s probability: the period and how sure we are."],
+  ["Tuning.", "Small steps of 2.4 × the peak width, about 44% accepted.", "Too small crawls, too big is always rejected; 2.4× gave the most effective samples per step."],
+  ["When it fails.", "Stationary is not converged: small steps get trapped on one peak.", "The second eigenvalue of the transition matrix: about 350,000 steps to forget the start."],
+  ["The fix.", "30% aimed jumps plus the Hastings ratio g(f) / g(f′).", "Jumps to periodogram peaks, ½f, 2f and daily aliases cut it to about 1,000 steps; without the ratio, chains agree on the wrong answer."],
+  ["The checks.", "Several chains from spread-out starts, R-hat, ESS, and an answer computed another way.", "On real stars: 93.8% of known periods recovered, and Gaia DR4 flags 36 of our 38 candidates as variable."],
+], "Recap of Metropolis–Hastings, in the order of the talk. One step: propose, compare with the acceptance ratio, move or stay, and record. Detailed balance makes the posterior stationary, so time spent near a period estimates its probability. The step size was tuned to 2.4 times the peak width. But stationary is not converged: small steps get trapped, and the second eigenvalue says about 350,000 steps to forget the start. The fix is aimed jumps with the Hastings correction, about 1,000 steps, and the correction is essential. Finally we check: several chains, R-hat, effective samples, and an independent answer; on real stars, known periods and Gaia DR4.\n\nExplain it yourself: walk through one MH step out loud, from proposal to recording.");
 {
   const s = content("References", "Sources", "Check each reference against the original before the final presentation.");
   body(s, M, 1.6, 12.1, 5.2, [
