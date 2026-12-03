@@ -641,35 +641,20 @@ section("Conclusions");
 {
   const s = pres.addSlide({ masterName: "SECTION_DARK", sectionTitle: curSection });
   s.background = { path: ART("starfield_closing.png") };
-  s.addText("What we learned", { x: M, y: 0.6, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 36, bold: true, color: C.background1, margin: 0, isTextBox: true });
-  const pts = [["Detailed balance guarantees the destination, not the travel time.", "Every chain had the posterior as its stationary distribution; small steps alone still needed ≈350,000 steps to forget the start."],
-    ["The posterior's shape decides whether a chain works.", "Needle-thin peaks and deep valleys trap a random walk. On real stars there are tens of thousands of peaks."],
-    ["Smart jumps work only with the Hastings correction.", "Without it the chains agree (R-hat 1.00) on the wrong answer."],
-    ["Check the chains and the model.", "Chains agree on real stars, but the model is overconfident. Gaia DR4 confirms 36 of our 38 candidates."]];
+  s.addText("The power of Metropolis–Hastings", { x: M, y: 0.55, w: 12, h: 0.9, fontFace: "Cambria", fontSize: 36, bold: true, color: C.background1, margin: 0, isTextBox: true });
+  const pts = [["It samples a distribution we can never normalise.", "Only the ratio φ(f′)/φ(f) is needed. The evidence, like the partition function in the polymer example, cancels and is never computed."],
+    ["Time spent at a period is its probability.", "The share of steps near each period estimates its posterior probability, so we get the period and how sure we are, not one guess."],
+    ["Detailed balance guarantees the destination.", "One acceptance rule makes the posterior the stationary distribution of the chain, for any proposal we choose."],
+    ["We are free to design the moves.", "Aimed jumps cut the time to forget the start from ≈350,000 steps to ≈1,000; the Hastings ratio keeps the answer exact."],
+    ["It scales from one star to 1.7 million.", "About 10,000 evaluations per star instead of a grid of 275,000: 38 candidates, 36 confirmed variable by Gaia DR4."]];
   pts.forEach((p, i) => {
-    const y = 1.8 + i * 1.2;
+    const y = 1.65 + i * 1.02;
     s.addShape(pres.shapes.OVAL, { x: M, y: y + 0.05, w: 0.5, h: 0.5, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "number circle" });
     s.addText(String(i + 1), { x: M, y: y + 0.05, w: 0.5, h: 0.5, fontSize: 16, bold: true, color: C.text2, align: "center", valign: "middle", margin: 0, isTextBox: true });
     label(s, M + 0.75, y, 11.3, 0.45, p[0], { fontSize: 19, bold: true, color: C.background1 });
-    label(s, M + 0.75, y + 0.45, 11.3, 0.6, p[1], { fontSize: 15, color: "C9D1DE" });
+    label(s, M + 0.75, y + 0.43, 11.3, 0.55, p[1], { fontSize: 15, color: "C9D1DE" });
   });
-  s.addNotes("These four findings answer the two research questions: observing conditions set the posterior's shape, and that shape decides how and why the chain fails, and what fixes it.");
-}
-{
-  const s = content("Next steps", "Still to do", "Next: score the blind predictions committed before Gaia DR4, finish the live VSX search, submit, register the acronym, and improve the noise model. The acknowledgement about AI assistance is accurate: say it as written.");
-  const items = [["Blind predictions", "Score our 3,085 period predictions, committed before Gaia DR4.", "Next", true],
-    ["Submit to VSX", "Search the live VSX site for the rest, then submit, starting with AKDH J184333.95−010809.1 (P = 4.831 d).", "Next", true],
-    ["Catalogue", "Register the AKDH acronym with the IAU dictionary; archive the catalogue with a DOI.", "Extension", false],
-    ["Better noise model", "Fix the overconfidence: a stated 97% should be right 97% of the time.", "Extension", false]];
-  items.forEach((it, i) => {
-    const col = i % 2, rowi = Math.floor(i / 2);
-    const x = M + col * 6.15, y = 1.75 + rowi * 2.25;
-    card(s, x, y, 5.95, 2.0, "next step card");
-    label(s, x + 0.3, y + 0.2, 5.3, 0.3, it[2].toUpperCase(), { fontSize: 11, bold: true, charSpacing: 1, color: it[3] ? "B5401A" : C.accent5 });
-    label(s, x + 0.3, y + 0.55, 5.3, 0.45, it[0], { fontSize: 19, bold: true, color: C.text2, fontFace: "Cambria" });
-    label(s, x + 0.3, y + 1.05, 5.3, 0.9, it[1], { fontSize: 15 });
-  });
-  label(s, M, 6.3, 12.1, 0.5, "Data: ZTF (public), Gaia DR3 and DR4. Code: github.com/cognitogramma/StarSearch-. Code and analysis developed with AI assistance (Claude, ChatGPT).", { fontSize: 12, color: C.accent5 });
+  s.addNotes("A recap of Metropolis–Hastings and why it is powerful. One: like the polymer in the course notes, our posterior is p = C·φ with C impossible to compute, and MH only ever uses ratios of φ, so C cancels. Two: the chain spends time at each period in proportion to its probability, so counting visits turns a best guess into a probability. Three: detailed balance makes the posterior the stationary distribution, whatever proposal we use. Four: that freedom lets us design smart moves; aimed jumps made the chain about 350 times faster, and the Hastings correction keeps it exact. Five: because it spends effort only where the probability is, it scaled to 1.7 million stars, and Gaia DR4 independently confirmed 36 of our 38 candidates.\n\nExplain it yourself: which of these five would still hold if the proposal were not symmetric?");
 }
 {
   const s = content("References", "Sources", "Check each reference against the original before the final presentation.");
@@ -682,7 +667,7 @@ section("Conclusions");
     "VanderPlas, J. T. (2018). Understanding the Lomb–Scargle periodogram. ApJS 236, 16.",
     "Levin, S. A. (1975). Topics in the theory of iteration of analytic functions of one variable and some applications. Senior thesis, Princeton University.",
     "Bellm, E. C. et al. (2019). The Zwicky Transient Facility. PASP 131, 018002.   Gaia Collaboration (2026). Gaia Data Release 4.",
-  ], 13);
+  ], 13);  label(s, M, 6.3, 12.1, 0.5, "Data: ZTF (public), Gaia DR3 and DR4. Code: github.com/cognitogramma/StarSearch-. Code and analysis developed with AI assistance (Claude, ChatGPT).", { fontSize: 12, color: C.accent5 });
 }
 
 const OUT = path.join(__dirname, "StarSearch_talk_detailed.pptx");
