@@ -24,7 +24,7 @@ const THEME = {
 const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
-pres.title = "StarSearch: Metropolis–Hastings for variable stars";
+pres.title = "StarSearch: finding variable stars with Metropolis–Hastings";
 const C = pres.SchemeColor;
 const W = 13.333, M = 0.6;
 const HEX = { navy: "0E1A2B", amber: "F2A33A", blue: "2A78D6", orange: "EB6834", aqua: "1BAF7A", ink: "1B1B1B", muted: "5C5B57", grid: "E4E3DF", tint: "F2F4F8" };
@@ -127,33 +127,50 @@ const SJ = (f) => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, f)))
 const aspectOf = (f) => { const b = fs.readFileSync(FIG(f)); return b.readUInt32BE(16) / b.readUInt32BE(20); };
 const k = (n) => Math.round(n).toLocaleString("en-US");
 const L = SJ("results/talk_landscape.json");
-const RJ = SJ("results.json");
+const RJ = R;
 const SIM = fs.readFileSync(path.join(ROOT, "data/regime_II.csv"), "utf8").trim().split("\n").slice(1).map((l) => l.split(",").map(Number));
+
+// ---------------- scheme helpers (see slides/STYLE.md) ----------------
+// The bold sentence under the title that answers the slide's question.
+function lead(s, text, h, size) {
+  label(s, M, 1.52, 12.05, h || 0.8, text, { fontSize: size || 22, bold: true });
+}
+// Term and definition rows: blue bold term on the left, plain sentence on the right.
+function terms(s, y0, rows, opts) {
+  const o = Object.assign({ gap: 1.04, tw: 2.95, x: M, right: 12.4, size: 18, tsize: 19 }, opts || {});
+  rows.forEach(([term, definition], i) => {
+    const y = y0 + o.gap * i;
+    label(s, o.x, y, o.tw, 0.65, term, { fontSize: o.tsize, bold: true, color: C.accent2 });
+    label(s, o.x + o.tw, y, o.right - o.x - o.tw, o.gap - 0.08, definition, { fontSize: o.size });
+  });
+}
+// A big number with a readable label (label 16 pt, never below 15 pt).
+function bigstat(s, x, y, w, big, small, color) {
+  s.addText(big, { x, y, w, h: 0.8, fontFace: "Cambria", fontSize: 38, bold: true, color: color || C.text2, margin: 0, isTextBox: true, objectName: "stat value" });
+  s.addText(small, { x, y: y + 0.82, w, h: 0.75, fontSize: 16, color: C.accent5, margin: 0, valign: "top", isTextBox: true, objectName: "stat label" });
+}
+function caption(s, y, text, h) {
+  label(s, M, y, 12.05, h || 0.5, text, { fontSize: 15, color: C.accent5 });
+}
+function table(s, rows, opts) {
+  s.addTable(rows.map((r, i) => r.map((c, j) => ({ text: c, options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : (j === 0 ? { bold: true, color: HEX.blue } : {}) }))),
+    Object.assign({ x: M, w: 12.05, fontSize: 16, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, valign: "middle" }, opts));
+}
 function gif(s, file, x, y, w, alt) {
   const b = fs.readFileSync(FIG(file)); const asp = b.readUInt16LE(6) / b.readUInt16LE(8);   // GIF header: little-endian width, height
   s.addImage({ path: FIG(file), x, y, w, h: w / asp, altText: alt, objectName: file });
 }
-function rows3(s, y0, rows, opts) {
-  rows.forEach(([h, t], i) => {
-    const y = y0 + i * ((opts && opts.gap) || 0.95);
-    label(s, M, y, 2.6, 0.8, h, { fontSize: 17, bold: true, color: C.accent2 });
-    label(s, M + 2.8, y, 9.3, 0.9, t, { fontSize: 17 });
-  });
-}
-function choice(s, x, y, w, h, title, txt) {
-  card(s, x, y, w, h);
-  label(s, x + 0.25, y + 0.15, w - 0.5, 0.45, title, { fontSize: 15, bold: true, color: C.accent2 });
-  label(s, x + 0.25, y + 0.62, w - 0.5, h - 0.7, txt, { fontSize: 14 });
-}
 
-// =====================================================================
+// ============================ 1. Title ============================
 section("Intro");
 {
   const s = pres.addSlide({ masterName: "TITLE_DARK", sectionTitle: curSection });
   s.addText("StarSearch: finding variable stars with Metropolis–Hastings", { placeholder: "title" });
   s.addText("Stochastic Processes final project", { placeholder: "body" });
-  s.addNotes("One sentence: I used a Markov chain, Metropolis–Hastings, to measure how fast stars blink and how sure I can be, then searched 1.7 million stars with it.");
+  s.addNotes("One sentence: I used a Markov chain, Metropolis–Hastings, to measure how stars blink, how sure we can be, and to search 1.7 million stars for new variable stars.");
 }
+
+// ============================ 2. Question ============================
 {
   const s = content("Some stars blink. How fast?", "The question",
     "A variable star changes brightness in a repeating cycle. The length of that cycle, the period, is its fingerprint: it tells you what kind of star it is, and for some stars how far away it is. The problem: a telescope gives you snapshots on random nights, not a movie. So the question is: when can a Markov chain recover the period from snapshots, and when does it fail?");
@@ -166,119 +183,157 @@ section("Intro");
   stat(s, 7.6, 1.7, 2.4, "1.68 M", "stars searched (ZTF survey)");
   stat(s, 10.3, 1.7, 2.4, "~1,000", "snapshots per star");
   stat(s, 7.6, 3.6, 2.4, "7 yr", "of data, 2018–2025");
-  stat(s, 10.3, 3.6, 2.4, "36 / 38", "candidates confirmed variable by Gaia DR4", C.accent3);
-}
-{
-  const s = content("The assignment: sample something", "Course framing",
-    "The course notes say: Metropolis–Hastings lets us sample any probability distribution p of x equals C times phi of x, as long as we can simulate random steps and compute phi. We never need C. In the polymer example, phi is e to the minus beta times the energy, and C is one over the partition function, which is infeasible to compute. My project is the same structure. x is a star's frequency. phi is prior times likelihood, which I can compute for any frequency. C is one over the evidence, the integral of phi over all frequencies, which I never compute.");
-  eq(s, M, 1.6, 12.1, 1.0, "p(x) = C · φ(x)     we can compute φ(x), but not C", 24);
-  const rows = [["", "Course example: polymer", "My project: a variable star"],
-    ["x (a sample)", "one polymer configuration", "one frequency f of the star (cycles per day)"],
-    ["φ(x)", "exp(−βΦ(x)), Φ = spring + joint energy", "prior(f) × likelihood(data | f)"],
-    ["C (unknown)", "1/Z, Z = partition function", "1/p(data), the evidence"],
-    ["Proposal", "nudge a joint", "nudge f, or jump to a likely f"],
-    ["What we learn", "typical shapes", "the period, and how sure we are"]];
-  s.addTable(rows.map((r, i) => r.map((c, j) => ({ text: plain(c).replace("^", ""), options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : (j === 0 ? { bold: true } : {}) }))),
-    { x: M, y: 2.9, w: 12.1, colW: [2.4, 4.6, 5.1], fontSize: 15, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.52, valign: "middle", objectName: "course mapping table" });
+  stat(s, 10.3, 3.6, 2.4, "38", "candidate new variable stars", C.accent3);
 }
 
-// =====================================================================
-section("The target");
-divider("Part 1 · What am I sampling?", "The sample space, the target, and every modelling choice",
+
+// The course writes the target as p(x) = C·φ(x). Map each symbol onto the star problem.
+{
+  const s = content("How does my project fit the course notes?", "Course framing",
+    "The course notes say Metropolis–Hastings can sample any distribution written as p of x equals C times phi of x, as long as I can compute phi and simulate a random step. I never need C. In the polymer example, phi is e to the minus beta times the energy, and C is one over the partition function, which is infeasible to compute. My project has the same structure. One sample x is one frequency of the star. Phi is the prior times the likelihood of the measurements at that frequency, which I can compute for any frequency. C is one over the evidence, the integral of phi over all frequencies, which I never compute.\n\nSource: Sampling.pdf (course notes, polymer example) and log_posterior in stellar_mh.py.");
+  lead(s, "The course samples p(x) = C·φ(x) when φ can be computed but C cannot. My star problem has the same structure.", 0.95);
+  terms(s, 2.72, [
+    ["One sample x", "One frequency f of the star, in cycles per day. (Polymer: one shape of the chain.)"],
+    ["φ(x), computable", "Prior × likelihood of the 40 measurements at frequency f. (Polymer: exp(−β · energy).)"],
+    ["C, not computable", "One over the evidence: the integral of φ over every frequency. (Polymer: one over the partition function.)"],
+  ]);
+  eq(s, M, 5.91, 12.05, 0.68, "p(f | D)  =  C · prior(f) · likelihood(D | f)        C is never needed", 18);
+}
+
+// ============================ Part 1: the target ============================
+section("What am I sampling?");
+divider("What am I sampling?", "The sample space, the target, and each modelling choice",
   "Before any Markov chain, I need two things: what one sample is, and which distribution I want samples from.");
+
+// One simulated star, observed on 40 nights. Keep its measurements fixed during MH.
 {
   const s = content("What am I sampling?", "One simulated star",
     "Imagine the telescope takes one snapshot on each of 40 nights. Each dot is one brightness measurement. Between those snapshots the star might have completed part of a cycle, or even a whole extra cycle. I keep every dot fixed. What changes from one step of my computer program to the next is my guess for how often this one star repeats. A sample is the frequency I record at the end of one step. If I stay at the same frequency twice, I record it twice.\n\nSource: data/regime_II.csv and the metropolis_hastings function in stellar_mh.py.");
-  label(s, M, 1.5, 12.1, 0.6, "One sample is one possible frequency for this star. Frequency counts brightness cycles per day.", { fontSize: 18 });
-  label(s, M, 2.35, 6.5, 0.4, "The same 40 measurements at every step", { fontSize: 14, bold: true });
-  s.addChart(pres.charts.SCATTER, [{ name: "t", values: SIM.map((r) => r[0]) }, { name: "brightness", values: SIM.map((r) => r[1]) }],
-    { x: M, y: 2.75, w: 6.6, h: 3.6, lineSize: 0, lineDataSymbol: "circle", lineDataSymbolSize: 6, chartColors: ["2A78D6"],
-      valAxisMinVal: 8, valAxisMaxVal: 12, catAxisMinVal: 0, catAxisMaxVal: 90, showValAxisTitle: true, valAxisTitle: "Brightness (simulation units)",
-      showCatAxisTitle: true, catAxisTitle: "Time (days)", valAxisTitleFontSize: 11, catAxisTitleFontSize: 11, valAxisLabelFontSize: 10, catAxisLabelFontSize: 10,
-      valGridLine: { color: "E4E3DF", size: 0.5 }, catGridLine: { style: "none" }, showLegend: false, objectName: "40 measurements" });
-  label(s, 7.7, 2.35, 5, 0.4, "Two possible readings of those dots", { fontSize: 14, bold: true });
-  label(s, 7.7, 3.0, 5, 0.5, "0.37 cycles per day", { fontSize: 22, color: C.accent2 });
-  label(s, 7.7, 3.55, 5, 0.4, "One cycle about every 2.70 days", { fontSize: 15 });
-  label(s, 7.7, 4.4, 5, 0.5, "0.63 cycles per day", { fontSize: 22, color: C.accent2 });
-  label(s, 7.7, 4.95, 5, 0.4, "One cycle about every 1.59 days", { fontSize: 15 });
+  const observations = fs.readFileSync(path.join(ROOT, "data", "regime_II.csv"), "utf8")
+    .trim().split(/\r?\n/).slice(1).map(row => row.split(",").map(Number));
+  label(s, M, 1.52, 12.05, 0.7, "One sample is one possible frequency for this star. Frequency counts brightness cycles per day.", { fontSize: 21 });
+  label(s, M, 2.52, 6.4, 0.5, "The same 40 measurements at every step", { fontSize: 17, bold: true });
+  s.addChart(pres.ChartType.scatter, [
+    { name: "Time (days)", values: observations.map(row => row[0]) },
+    { name: "Brightness", values: observations.map(row => row[1]) },
+  ], { x: M, y: 3.10, w: 6.2, h: 2.92, showLegend: false, chartColors: [HEX.blue],
+    lineSize: 0, lineDataSymbol: "circle", lineDataSymbolSize: 4,
+    catAxisMinVal: 0, catAxisMaxVal: 90, catAxisMajorUnit: 30,
+    valAxisMinVal: 8, valAxisMaxVal: 12, valAxisMajorUnit: 1,
+    showCatName: false, showCatAxisTitle: true, catAxisTitle: "Time (days)",
+    showValAxisTitle: true, valAxisTitle: "Brightness (simulation units)",
+    catAxisTitleFontSize: 12, valAxisTitleFontSize: 12, valAxisLabelFontSize: 12, catAxisLabelFontSize: 12,
+    valGridLine: { color: HEX.grid, size: 0.5 }, catGridLine: { style: "none" }
+  });
+  label(s, 7.15, 2.52, 5.45, 0.5, "Two possible readings of those dots", { fontSize: 17, bold: true });
+  label(s, 7.15, 3.24, 5.45, 0.55, "0.37 cycles per day", { fontSize: 25, bold: true, color: C.accent2 });
+  label(s, 7.15, 3.87, 5.45, 0.48, "One cycle about every 2.70 days", { fontSize: 18 });
+  label(s, 7.15, 4.65, 5.45, 0.55, "0.63 cycles per day", { fontSize: 25, bold: true, color: C.accent2 });
+  label(s, 7.15, 5.28, 5.45, 0.48, "One cycle about every 1.59 days", { fontSize: 18 });
 }
+
 {
   const s = content("What is my target distribution?", "The same simulated star",
     "Here, posterior means after seeing the measurements. Before seeing them, I give equal weight to equal-width frequency ranges inside my search limits. Then I ask how well a repeating wave at each frequency could explain the observed brightness. I allow the wave to be taller or shorter, to start at another point in its cycle, and to have a different average brightness. I combine these possibilities so that only frequency remains. This is why the full name is the marginal posterior distribution of frequency. The vertical bar means given: p of f given D.\n\nSource: log_posterior in stellar_mh.py and the simulated frequency limits in experiments.py.");
-  label(s, M, 1.5, 12.1, 0.8, "I want the probability of each possible frequency range, given this star’s brightness measurements.", { fontSize: 18, bold: true });
-  rows3(s, 2.55, [["Before observing", "My prior gives equal weight to equal-width ranges from 0.02 to 1.5 cycles per day."],
+  label(s, M, 1.55, 12, 0.80, "I want the probability of each possible frequency range, given this star’s brightness measurements.", { fontSize: 22, bold: true });
+  const rows = [
+    ["Before observing", "My prior gives equal weight to equal-width ranges from 0.02 to 1.5 cycles per day."],
     ["Using the data", "At each frequency I compare repeating waves with the dots, allowing for noise and uncertainty in the wave’s shape."],
-    ["After observing", "The posterior tells me how much probability to assign to each frequency range."]]);
-  eq(s, M, 5.5, 12.1, 0.8, "Marginal posterior   p(f | D)   =   distribution of frequency f given the observed data D", 18);
+    ["After observing", "The posterior tells me how much probability to assign to each frequency range."]
+  ];
+  rows.forEach(([term, definition], i) => {
+    const y = 2.72 + 1.04 * i;
+    label(s, M, y, 2.95, 0.65, term, { fontSize: 19, bold: true, color: C.accent2 });
+    label(s, 3.55, y, 8.85, 0.93, definition, { fontSize: 18 });
+  });
+  eq(s, M, 5.91, 12.05, 0.68, "Marginal posterior   p(f | D)   =   distribution of frequency f given the observed data D", 18);
 }
+
+
+// Choice 1. The model that turns a trial frequency into a score.
 {
-  const s = content("Choice 1: the model, a wave plus noise", "Modelling choices",
-    "To score a frequency I need a model of what the data would look like at that frequency. I chose the simplest one that captures a repeating signal: a sum of sine and cosine waves at the trial frequency and its multiples, plus an average brightness, plus Gaussian noise using each measurement's error bar. For the simulated star one harmonic is enough. For real stars I use three, because eclipses and pulsations are not pure sine waves: an eclipse is a narrow dip, and three harmonics can make that shape. Real survey error bars are usually too small, so I multiply them by a noise scale chosen so the best fit has reduced chi-square one. And because the ZTF camera has many fields and chips with slightly different calibration, each one gets its own offset.");
-  eq(s, M, 1.55, 12.1, 1.0, "y_{i} = c + Σ_{k=1..K} [ a_{k} sin(2πk f t_{i}) + b_{k} cos(2πk f t_{i}) ] + ε_{i},     ε_{i} ~ N(0, (s·σ_{i})^{2})", 20);
-  choice(s, M, 2.8, 3.9, 3.3, "Harmonics K", "K = 1 for the simulated star (a pure sine). K = 3 for real stars, so the wave can take the shape of an eclipse or a lopsided pulsation.");
-  choice(s, M + 4.1, 2.8, 3.9, 3.3, "Gaussian noise", "Each point uses its own error bar σ_{i}. Real error bars are too small, so they are scaled by s, chosen so the best fit has reduced χ² = 1 (never below 1).");
-  choice(s, M + 8.2, 2.8, 3.9, 3.3, "Offsets per camera chip", "Real ZTF data come from different fields and chips with slightly different calibration. Each gets its own zero-point c, also integrated out.");
+  const s = content("What model scores each frequency?", "Modelling choice 1",
+    "To score a frequency I need a model of what the measurements would look like at that frequency. I chose the simplest one that captures a repeating signal: sine and cosine waves at the trial frequency and its multiples, plus an average brightness, plus Gaussian noise that uses each measurement's error bar. For the simulated star one wave is enough. For real stars I use three, because an eclipse is a narrow dip, not a smooth sine wave. Survey error bars are usually too small, so I multiply them by a noise scale chosen so the best fit has reduced chi-square equal to one. Each ZTF field and camera chip also gets its own brightness offset.\n\nSource: log_posterior in stellar_mh.py (simulated star) and LightCurve in starsearch/model.py (real stars).");
+  lead(s, "At each trial frequency I fit a repeating wave plus noise to the measurements.", 0.7);
+  eq(s, M, 2.35, 12.05, 0.8, "y_{i} = c + Σ_{k=1..K} [ a_{k} sin(2πk f t_{i}) + b_{k} cos(2πk f t_{i}) ] + noise_{i}", 18);
+  terms(s, 3.45, [
+    ["Number of waves K", "K = 1 for the simulated star. K = 3 for real stars, so the curve can take the shape of an eclipse."],
+    ["Noise", "Each point uses its own error bar, scaled up by s so the best fit has reduced χ² = 1."],
+    ["Camera offsets", "ZTF fields and chips differ slightly in calibration, so each one gets its own average brightness c."],
+  ]);
 }
+
+// Choice 2. Integrate out everything except frequency.
 {
-  const s = content("Choice 2: integrate out everything except f", "Modelling choices",
-    "The model has many parameters: the wave amplitudes, the average brightness, and on real data the camera offsets. I don't care about them; I care about the frequency. Because they enter the model linearly, and I give them Gaussian or flat priors, I can integrate them out exactly with a Gaussian integral. That leaves a formula for phi of f alone. This is the most important design choice for the sampler: it turns a many-dimensional problem into a one-dimensional one, so Metropolis-Hastings only has to move along one axis. It also means I can compute the exact answer on a grid for simulated stars, and use that to grade the chain.");
-  eq(s, M, 1.55, 12.1, 1.1, "log φ(f)  =  −½ yᵀWy + ½ rᵀA⁻¹r − ½ log det A      (closed form; a, b, c integrated out)", 21);
-  body(s, M, 2.95, 7.3, 3.4, [
-    "Amplitudes and offsets enter linearly, so their integral is a Gaussian integral with a closed form",
-    "Priors: Gaussian on wave amplitudes (τ = 1 mag) on real stars; flat on the average brightness",
-    { text: "Result: the chain moves in 1 dimension, f, instead of 3 to 100+", options: { bold: true } },
-    "Bonus: in 1-D I can compute the exact posterior on a grid and use it as an answer key",
-  ], 16);
-  card(s, 8.3, 2.95, 4.4, 3.2);
-  label(s, 8.55, 3.1, 3.9, 2.9, "Why not sample everything?\n\nI could run MH over f, a, b, c and 50 offsets together. But the extra dimensions only add noise: their posterior given f is exactly Gaussian, so I can do that part by hand.", { fontSize: 14 });
+  const s = content("Why does my chain only move along frequency?", "Modelling choice 2",
+    "The model has many other numbers: the wave heights, the average brightness, and on real data one offset per camera chip. I only care about frequency. These numbers enter the model linearly, and I give them Gaussian or flat priors, so I can integrate them out exactly with a Gaussian integral. That leaves a formula for phi of f alone. This is the most important design choice for the sampler: the chain moves along one axis instead of up to a hundred. It also means I can calculate the exact posterior on a fine grid for the simulated star and use it to check the chain.\n\nSource: log_posterior in stellar_mh.py and LightCurve.log_post in starsearch/model.py.");
+  lead(s, "I integrate out the wave heights and offsets exactly, so only frequency remains.", 0.7);
+  terms(s, 2.45, [
+    ["Why it is exact", "These numbers enter the model linearly, so with Gaussian or flat priors the integral has a closed form."],
+    ["What it gives", "The chain moves along one axis, f, instead of 3 to more than 100 dimensions."],
+    ["A check for free", "In one dimension I can calculate the exact posterior on a fine grid and compare the chain with it."],
+  ]);
+  eq(s, M, 5.75, 12.05, 0.85, "log φ(f)  =  −½ yᵀWy  +  ½ rᵀA⁻¹r  −  ½ log det A", 20);
 }
+
+// Choice 3. The prior and the frequency range.
 {
-  const s = content("Choice 3: the prior and the search range", "Modelling choices",
-    "The prior is uniform in frequency, not in period. Two reasons. First, the posterior peaks all have about the same width in frequency, roughly one over the time span of the data, so frequency is the natural scale. Second, uniform in frequency is what periodograms do, so my results are comparable. The range sets which periods I consider. For the simulated star: 0.02 to 1.5 cycles per day, periods from 0.67 to 50 days. For real stars: from two cycles over the whole time span up to 10 cycles per day, which is a period of 2.4 hours.");
-  choice(s, M, 1.6, 5.9, 2.2, "Uniform in frequency, not period", "Every peak is about 1/T wide in frequency (T = time span), so frequency is the natural scale. It also matches what periodograms assume.");
-  choice(s, M + 6.2, 1.6, 5.9, 2.2, "Range", "Simulated: 0.02–1.5 cycles/day (0.67–50 days).\nReal stars: 2/T up to 10 cycles/day (2.4 hours to years).");
-  eq(s, M, 4.1, 12.1, 1.0, "peak width ≈ 1/T:   T = 90 days → 0.011 c/d      T = 2,750 days → 0.0004 c/d", 20);
-  label(s, M, 5.35, 12.1, 0.9, "More data over a longer time makes every peak narrower. That makes the answer more precise, and the sampler's job harder.", { fontSize: 16, color: C.accent5 });
+  const s = content("Which frequencies do I allow, and with what prior?", "Modelling choice 3",
+    "My prior gives equal weight to equal-width frequency ranges, not period ranges. Every peak in the posterior is about one over the time span wide in frequency, so frequency is the natural scale, and periodograms make the same assumption. For the simulated star I search from 0.02 to 1.5 cycles per day, which is periods from 0.67 to 50 days. For real stars I search from two cycles over the whole time span up to 10 cycles per day, which is a period of 2.4 hours. A longer time span makes every peak narrower: the answer gets more precise, and the sampler's job gets harder.\n\nSource: the simulated frequency limits in experiments.py and the frequency limits in LightCurve in starsearch/model.py.");
+  lead(s, "Equal prior weight per frequency range, over a range that covers 2.4 hours to years.", 0.7);
+  terms(s, 2.45, [
+    ["Prior", "Uniform in frequency, not period. Every peak is about 1/T wide in frequency, where T is the time span."],
+    ["Simulated star", "0.02 to 1.5 cycles per day: periods from 0.67 to 50 days."],
+    ["Real stars", "2/T up to 10 cycles per day: periods from 2.4 hours to years."],
+  ]);
+  eq(s, M, 5.75, 12.05, 0.85, "peak width ≈ 1/T:    T = 90 days → 0.011 c/d        T = 2,750 days → 0.0004 c/d", 18);
 }
+
+// ============================ 4. Landscape ============================
 {
   const s = content("What does the posterior look like for a real star?", "The posterior",
-    "For one real star, this is the score of every possible frequency, given the data. Left: the whole range, on a log scale. There are about forty thousand local peaks: aliases from the daily observing rhythm, half and double periods, noise. Right: zoom into the winning spike. It is only a few millionths of a cycle per day wide. The blue histogram is where the MH chain spent its time; the black curve is the exact answer. They match.");
+    "Each point on the left represents a possible frequency for this star. Taller peaks mark frequencies that better explain the measurements. The right panel zooms in on the tallest peak. The bars count how often the chain visited small frequency ranges within that peak. Their shape agrees with the smooth curve calculated directly from the model.");
   img(s, "landscape.png", M, 1.55, 12.1, aspectOf("landscape.png"), "Posterior over frequency for a real star with a zoom on the top peak");
   label(s, M, 5.75, 12.1, 0.9, `Real star AKDH J184333.95−010809.1: ${k(L.n_local_maxima)} local peaks, one winner. Near the tallest peak, the sampled frequencies (blue) follow the directly calculated density (black).`, { fontSize: 15, color: C.accent5 });
 }
+
+
+// Grid search vs MH on the same real star, with the timings measured in talk_figures.py.
 {
-  const s = content("Three ways to find the period", "Why not something simpler?",
-    `Option 1: just take the tallest periodogram peak. Fast, but it gives one answer with no 'how sure', and alias peaks are often almost as tall. Option 2: check every period on a fine grid. Exact in principle, but the peaks are so narrow you need hundreds of thousands to millions of points per star. For this star a grid of ${k(L.grid_points)} points took ${L.grid_seconds} seconds and was still too coarse to resolve the peak. Option 3: MH. It spends its evaluations where the probability is: about ${k(L.mh_evaluations)} evaluations, ${L.mh_seconds} seconds.`);
+  const s = content("Why not take the tallest peak, or check every frequency?", "Why not something simpler?",
+    `I compared three ways of finding the period of the same real star. Taking the tallest periodogram peak is fast, but it gives one guess with no measure of how sure I am, and alias peaks are often nearly as tall. Scoring every frequency on a grid is exact in principle, but the peaks are so narrow that a grid of ${k(L.grid_points)} points took ${L.grid_seconds} seconds and still missed the shape of the tallest peak. Metropolis–Hastings spent about ${k(L.mh_evaluations)} evaluations, in ${L.mh_seconds} seconds, mostly near the likely frequencies. Over eleven thousand stars that is the difference between weeks and hours.\n\nSource: results/talk_landscape.json, written by scripts/talk_figures.py.`);
+  lead(s, "Metropolis–Hastings spends its effort where the probability is, and still tells me how sure to be.", 0.95);
   const cols = [
-    ["Tallest periodogram peak", "Fast", "One guess, no “how sure”. Alias peaks are often nearly as tall.", C.accent5],
-    ["Score every period on a grid", `${k(L.grid_points)} evaluations · ${L.grid_seconds} s`, "Exact in principle, but the peak is so narrow this grid still missed its shape.", C.accent5],
-    ["Metropolis–Hastings", `${k(L.mh_evaluations)} evaluations · ${L.mh_seconds} s`, "Spends effort where the probability is. Gives probabilities and checks.", C.accent2],
+    ["Tallest periodogram peak", "Fast", "One guess and no “how sure”. Alias peaks are often nearly as tall.", C.accent5],
+    ["Score every frequency", `${k(L.grid_points)} points · ${L.grid_seconds} s`, "Exact in principle, but this grid still missed the shape of the tallest peak.", C.accent5],
+    ["Metropolis–Hastings", `${k(L.mh_evaluations)} points · ${L.mh_seconds} s`, "Evaluations go to likely frequencies. Gives probabilities and checks.", C.accent2],
   ];
   cols.forEach(([h, num, txt, col], i) => {
     const x = M + i * 4.1;
-    card(s, x, 1.65, 3.85, 4.3);
-    label(s, x + 0.25, 1.85, 3.4, 0.6, h, { fontSize: 18, bold: true, color: col });
-    label(s, x + 0.25, 2.6, 3.4, 0.9, num, { fontSize: 22, fontFace: "Cambria", bold: true, color: C.text2 });
-    label(s, x + 0.25, 3.6, 3.4, 2.2, txt, { fontSize: 16 });
+    card(s, x, 2.6, 3.85, 3.65);
+    label(s, x + 0.25, 2.75, 3.4, 0.5, h, { fontSize: 19, bold: true, color: col });
+    label(s, x + 0.25, 3.3, 3.4, 0.6, num, { fontSize: 24, fontFace: "Cambria", bold: true, color: C.text2 });
+    label(s, x + 0.25, 4.05, 3.4, 2.1, txt, { fontSize: 17 });
   });
-  label(s, M, 6.15, 12.1, 0.6, "Per star (the same real star). Over ≈11,000 stars: weeks for the grid, hours for MH.", { fontSize: 15, color: C.accent5 });
+  caption(s, 6.35, "The same real star for all three. Over ≈11,000 stars: weeks for the grid, hours for MH.");
 }
 
-// =====================================================================
-section("How MH works");
-divider("Part 2 · How Metropolis–Hastings works", "The intuition, the rule, and why it is right",
-  "Now the Markov chain itself.");
-{
-  const s = content("The intuition: a hiker in fog", "Animation",
-    "Picture a hiker on a mountain range in thick fog. They can't see the map. They can only compare the height where they stand with the height of a spot they're thinking of stepping to. If the new spot is higher, they go. If it's lower, they go with probability new height over old height. Then they write down where they are, even if they didn't move. Watch the first twelve steps one at a time on the zoomed-in main peak. Then the animation fast-forwards: the chain takes thousands of steps, with an occasional long jump, and the histogram of where it has been fills in the exact posterior curve. The bar chart on the right compares the share of steps near each of the three main peaks with the exact probability. That is the whole idea: time spent at a frequency estimates its probability.");
-  gif(s, "anim_hiker.gif", M, 1.45, 8.3, "Animation: an MH walker on the posterior, with the histogram of recorded steps filling in");
-  card(s, 9.15, 1.45, 3.55, 4.95);
-  label(s, 9.35, 1.6, 3.2, 4.7, "Watch for\n\n• Uphill: always move\n\n• Downhill: move with probability = height ratio\n\n• Rejected: stay, and record the same f again\n\n• Fast-forward: the histogram matches the curve", { fontSize: 14 });
-}
+// ============================ Part 2: how MH works ============================
+section("How does Metropolis–Hastings work?");
+divider("How does Metropolis–Hastings work?", "The rule, why it is right, and how to tune it",
+  "Now the Markov chain itself: one step, why the rule gives the right distribution, and how big a step to take.");
+
+// ============================ 6. Hiker ============================
 {
   const s = content("How does one Metropolis–Hastings step work?", "The simulation",
     "Suppose I am at a frequency that fits fairly well. I propose a different frequency. In this simulation the proposal rule is symmetric: it is equally easy to propose either direction between two allowed frequencies. If the new frequency has a higher posterior density, I accept it. If its density is half as high, I flip a fair coin. On a rejection I stay where I am. Either way I write down my current frequency. This produces a sequence of samples. The ratio works even when I know the density only up to a constant, because the constant cancels.\n\nSource: metropolis_hastings in stellar_mh.py.");
-  const steps = [["1", "Start at a frequency f."], ["2", "Propose a new frequency f′."], ["3", "If its posterior density is higher, move."], ["4", "If its density is half as high, move half the time."], ["5", "Record the current frequency, even after a rejection."]];
+  const steps = [
+    ["1", "Start at a frequency f."],
+    ["2", "Propose a new frequency f′."],
+    ["3", "If its posterior density is higher, move."],
+    ["4", "If its density is half as high, move half the time."],
+    ["5", "Record the current frequency, even after a rejection."],
+  ];
   steps.forEach(([n, t], i) => {
     const y = 1.6 + i * 0.85;
     s.addShape(pres.shapes.OVAL, { x: M, y, w: 0.55, h: 0.55, fill: { color: C.accent2 }, line: { color: C.accent2 }, objectName: "step number" });
@@ -287,211 +342,309 @@ divider("Part 2 · How Metropolis–Hastings works", "The intuition, the rule, a
   });
   eq(s, 7.1, 1.6, 5.6, 1.3, "α = min(1, π(f′) / π(f))", 26);
   card(s, 7.1, 3.15, 5.6, 2.95);
-  label(s, 7.35, 3.3, 5.1, 2.7, "Here π(f) is the posterior density at the current frequency. α is the chance I accept the proposal. I only need a ratio, so the unknown normalizing constant cancels:\n\nπ(f′)/π(f) = C·φ(f′) / C·φ(f) = φ(f′)/φ(f)", { fontSize: 15 });
+  label(s, 7.35, 3.3, 5.1, 2.7, "Here π(f) is the posterior density at the current frequency. α is the chance I accept the proposal. I only need a ratio, so the unknown normalizing constant cancels.", { fontSize: 16 });
 }
+
+
+// Animation of one chain on the simulated star: slow steps, then fast-forward with the running histogram.
 {
-  const s = content("Why is that the right rule? Detailed balance", "The proof idea",
-    "Why this particular acceptance probability? Think of many hikers spread out according to the posterior. Consider two frequencies, f and f prime, with f prime twice as high. Traffic from f to f prime: the number of hikers at f, times the chance to propose f prime, times the acceptance probability, which is one because it's uphill. Traffic back: twice as many hikers at f prime, times the same proposal chance, times one half, because downhill by a factor two. The flows are equal. When every pair of frequencies has equal flows both ways, the crowd's shape never changes. That's detailed balance, and it implies the posterior is a stationary distribution of the chain. The miracle from the course notes: the stationary distribution is p.");
-  eq(s, M, 1.55, 12.1, 1.0, "π(f) · q(f′ | f) · α(f → f′)   =   π(f′) · q(f | f′) · α(f′ → f)", 22);
-  // two-state diagram
-  const bx = (x, lab, sub, col) => {
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 3.0, w: 2.3, h: 1.4, rectRadius: 0.1, fill: { color: col }, line: { color: col }, objectName: "state" });
-    s.addText([{ text: lab, options: { fontSize: 22, bold: true, breakLine: true } }, { text: sub, options: { fontSize: 13 } }], { x, y: 3.0, w: 2.3, h: 1.4, align: "center", valign: "middle", color: "FFFFFF", margin: 0 });
-  };
-  bx(M + 0.2, "f", "100 hikers", HEX.blue); bx(M + 5.1, "f′ (2× higher)", "200 hikers", HEX.navy);
-  s.addShape(pres.shapes.RIGHT_ARROW, { x: M + 2.6, y: 3.05, w: 2.4, h: 0.5, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "flow right" });
-  s.addShape(pres.shapes.LEFT_ARROW, { x: M + 2.6, y: 3.85, w: 2.4, h: 0.5, fill: { color: C.accent3 }, line: { color: C.accent3 }, objectName: "flow left" });
-  label(s, M + 0.2, 4.6, 7.2, 1.4, "Uphill: 100 × q × 1 = 100q go right.\nDownhill: 200 × q × ½ = 100q go left.\nEqual flows → the crowd's shape never changes.", { fontSize: 15 });
-  card(s, 8.2, 2.9, 4.5, 3.3);
-  label(s, 8.45, 3.05, 4.0, 3.0, "So π is a stationary distribution: if the frequencies already follow π, one more step keeps them following π.\n\nThe course notes call this the miracle: the stationary distribution is p(x).", { fontSize: 15 });
+  const s = content("What does a chain look like while it runs?", "Animation",
+    "This is one chain on the simulated star. The first twelve steps are shown one at a time on the tallest peak. Each time, I propose a frequency, compare posterior densities, and either move or stay. Either way I record where I am. Then the animation speeds up: the chain takes thousands of steps, with an occasional long jump, and the bars count where it has been. The bars fill in the directly calculated curve. The panel on the right compares the share of steps near each of the three main peaks with the exact probability of that peak. The share of steps estimates the probability; it gets closer as the run gets longer.\n\nSource: figs/anim_hiker.gif, made by scripts/make_animations.py from data/regime_II.csv.");
+  lead(s, "Each recorded step adds one count. Over many steps the counts settle onto the posterior.", 0.7);
+  gif(s, "anim_hiker.gif", M, 2.4, 7.0, "Animation: one Metropolis–Hastings chain on the simulated star, with the histogram of recorded steps filling in");
+  terms(s, 2.45, [
+    ["Higher", "Always move."],
+    ["Lower", "Move with probability equal to the density ratio."],
+    ["Rejected", "Stay, and record the same frequency again."],
+    ["Many steps", "The share near each peak estimates its probability."],
+  ], { x: 7.85, tw: 1.75, right: 12.75, gap: 1.02, size: 17, tsize: 17 });
 }
+
+// Detailed balance with the "twice as high" example from the step slide.
+{
+  const s = content("Why does this rule give the right distribution?", "Detailed balance",
+    "Imagine many copies of the chain, spread out according to the posterior. Take two frequencies, f and f prime, where f prime has twice the posterior density. Then there are twice as many copies at f prime. Moving from f to f prime is uphill, so every proposal is accepted: 100 copies times the proposal chance q. Moving back is downhill by a factor of two, so half are accepted: 200 copies times q times one half, which is also 100 q. The two flows are equal. When this holds for every pair of frequencies, the overall distribution never changes. That is detailed balance, and it makes the posterior a stationary distribution of the chain.\n\nSource: metropolis_hastings in stellar_mh.py; the course notes, Sampling.pdf.");
+  lead(s, "With this rule, probability flows equally in both directions between any two frequencies.", 0.7);
+  eq(s, M, 2.35, 12.05, 0.8, "π(f) · q(f′ | f) · α(f → f′)   =   π(f′) · q(f | f′) · α(f′ → f)", 20);
+  const bx = (x, lab, sub, col) => {
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y: 3.5, w: 2.4, h: 1.3, rectRadius: 0.1, fill: { color: col }, line: { color: col }, objectName: "state" });
+    s.addText([{ text: lab, options: { fontSize: 22, bold: true, breakLine: true } }, { text: sub, options: { fontSize: 16 } }], { x, y: 3.5, w: 2.4, h: 1.3, align: "center", valign: "middle", color: "FFFFFF", margin: 0 });
+  };
+  bx(M, "f", "100 copies", HEX.blue); bx(M + 4.9, "f′", "200 copies (2× density)", HEX.navy);
+  s.addShape(pres.shapes.RIGHT_ARROW, { x: M + 2.5, y: 3.55, w: 2.3, h: 0.5, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: "flow right" });
+  s.addShape(pres.shapes.LEFT_ARROW, { x: M + 2.5, y: 4.25, w: 2.3, h: 0.5, fill: { color: C.accent3 }, line: { color: C.accent3 }, objectName: "flow left" });
+  label(s, M, 5.05, 7.4, 1.5, "Uphill:  100 × q × 1  =  100q\nDownhill:  200 × q × ½  =  100q", { fontSize: 18 });
+  card(s, 8.15, 3.5, 4.5, 2.95);
+  label(s, 8.4, 3.65, 4.0, 2.7, "Equal flows for every pair means the distribution never changes. So the posterior is a stationary distribution of the chain.", { fontSize: 18 });
+}
+
+// Compare interval probabilities to the time the simulated chains spent there.
 {
   const s = content("What does a stationary distribution mean here?", "Checking the sampler",
     "Suppose I draw a starting frequency from the posterior, then take one Metropolis–Hastings step. My new frequency could be different, but it still follows the same posterior distribution. That is stationarity. A real chain starts at a frequency I choose, so I still need to check that it has explored enough. On a fine grid I calculated that about 41 percent of the posterior probability sits in the range around 0.37 cycles per day. Over a long, well-explored run, I would therefore expect about 41 out of every 100 recorded steps in that range, on average. In the saved run, four chains with occasional long jumps spent about 45 percent of their retained steps there. The difference shows that a finite run gives an estimate.\n\nSources: results.json, II_masses.grid and II_masses.mix. The interval is 1/2.7 plus or minus 0.02 cycles per day. The estimate pools 440,000 recorded steps after warm-up across four chains.");
-  label(s, M, 1.5, 12.1, 0.6, "If my starting frequency follows the posterior, one more MH step preserves that distribution.", { fontSize: 18, bold: true });
-  label(s, M, 2.3, 12.1, 0.5, "For the 40-night simulation, look between 0.35 and 0.39 cycles per day, around the true 2.7-day period.", { fontSize: 16 });
-  stat(s, M, 3.1, 5.5, pct(RJ.II_masses.grid[0]), "of the model’s probability lies in this frequency range (fine grid).");
-  stat(s, 6.0, 3.1, 5.5, pct(RJ.II_masses.mix[0]), "of recorded MH steps fell in the same range after warm-up.", C.accent2);
-  label(s, M, 5.2, 12.1, 0.8, "Over a long run, I expect about 41 of every 100 steps in this range if the chain explores the whole distribution.", { fontSize: 16 });
+  label(s, M, 1.52, 12.0, 0.95, "If my starting frequency follows the posterior, one more MH step preserves that distribution.", { fontSize: 22, bold: true });
+  label(s, M, 2.63, 12.0, 0.60, "For the 40-night simulation, look between 0.35 and 0.39 cycles per day, around the true 2.7-day period.", { fontSize: 18 });
+  const target = pct(R.II_masses.grid[0]), measured = pct(R.II_masses.mix[0]);
+  stat(s, M, 3.52, 5.6, target, "of the model’s probability lies in this frequency range (fine grid).", C.text2);
+  stat(s, 6.9, 3.52, 5.55, measured, "of recorded MH steps fell in the same range after warm-up.", C.accent2);
+  label(s, M, 5.65, 12.0, 0.92, "Over a long run, I expect about 41 of every 100 steps in this range if the chain explores the whole distribution.", { fontSize: 19 });
 }
+
+
+// Step-size study on the simulated star: effective samples per 1,000 steps.
 {
-  const s = content("Choice 4: the step size", "Tuning the proposal",
-    "The random-walk step is the most important tuning choice. Too small, and almost every proposal is accepted but the chain crawls, so successive samples are nearly identical. Too big, and almost every proposal lands in a valley and is rejected, so the chain sits still. I measured this on the simulated star: the effective sample size, the number of independent draws the chain is worth, per thousand steps. It peaks at a step about 2.4 times the width of the peak, with an acceptance rate of about 44 percent. That matches the classical theory for Gaussian-shaped targets. So in the real sampler the step is 2.4 times the median width of the candidate peaks.");
+  const s = content("How big should each small step be?", "Tuning the proposal",
+    "The small-step size is the main tuning choice. If the step is too small, almost every proposal is accepted but the chain crawls, so neighbouring samples are nearly the same. If it is too big, most proposals land in a valley and are rejected, so the chain stands still. I measured the effective sample size, the number of independent draws the chain is worth, per thousand steps, on the simulated star. It is highest at a step about 2.4 times the width of the peak, where about 44 percent of proposals are accepted. In the real sampler the step is 2.4 times the median width of the candidate peaks.\n\nSource: results.json, step_study, made by experiments.py.");
+  lead(s, "A step about 2.4 times the peak width gave the most independent information per step.", 0.7);
   const st = RJ.step_study;
   s.addChart(pres.charts.BAR, [{ name: "Effective samples per 1,000 steps", labels: st.map((r) => r.mult + "×"), values: st.map((r) => Math.round(r.ess_per_1000)) }],
-    { x: M, y: 1.5, w: 7.3, h: 4.6, barDir: "col", chartColors: ["2A78D6"], showValue: true, dataLabelFontSize: 12, dataLabelFormatCode: "0",
-      showTitle: true, title: "Effective samples per 1,000 steps, by step size ÷ peak width", titleFontSize: 14, catAxisLabelFontSize: 12, valAxisLabelFontSize: 11,
-      valGridLine: { color: "E4E3DF", size: 0.5 }, showLegend: false, objectName: "step size ESS chart" });
-  const tbl = [["step ÷ width", "accepted", "ESS / 1000"]].concat(st.map((r) => [r.mult + "×", pct(r.acceptance), String(Math.round(r.ess_per_1000))]));
+    { x: M, y: 2.4, w: 7.0, h: 3.9, barDir: "col", chartColors: [HEX.blue], showValue: true, dataLabelFontSize: 12, dataLabelFormatCode: "0",
+      showCatAxisTitle: true, catAxisTitle: "Step size ÷ peak width", showValAxisTitle: true, valAxisTitle: "Effective samples per 1,000 steps",
+      catAxisTitleFontSize: 12, valAxisTitleFontSize: 12, catAxisLabelFontSize: 12, valAxisLabelFontSize: 12,
+      valGridLine: { color: HEX.grid, size: 0.5 }, showLegend: false, objectName: "step size ESS chart" });
+  const tbl = [["Step ÷ width", "Accepted", "ESS / 1000"]].concat(st.map((r) => [r.mult + "×", pct(r.acceptance), String(Math.round(r.ess_per_1000))]));
   s.addTable(tbl.map((r, i) => r.map((c) => ({ text: c, options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : (r[0] === "2.4×" ? { bold: true, fill: { color: "FDEBD0" } } : {}) }))),
-    { x: 8.2, y: 1.6, w: 4.5, colW: [1.5, 1.4, 1.6], fontSize: 13, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.42, align: "center", objectName: "step size table" });
-  label(s, 8.2, 5.2, 4.5, 1.2, "Too small: accepted but crawling. Too big: rejected. Best: ≈2.4× the peak width (≈44% accepted).", { fontSize: 14, color: C.accent5 });
+    { x: 7.95, y: 2.45, w: 4.7, colW: [1.6, 1.4, 1.7], fontSize: 15, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.4, align: "center", objectName: "step size table" });
+  caption(s, 6.35, "Too small: accepted but crawling. Too big: mostly rejected. Best near 2.4× the peak width, with about 44% accepted.");
 }
 
-// =====================================================================
-section("When MH fails");
-divider("Part 3 · When does Metropolis–Hastings fail?", "Stationary is not the same as converged",
-  "This is my research question: when does the chain fail to explore?");
+// ============================ Part 3: when MH fails ============================
+section("When does Metropolis–Hastings fail?");
+divider("When does Metropolis–Hastings fail?", "A chain can be correct and still too slow",
+  "This is my research question: when does the chain fail to explore the whole distribution?");
+
+// ============================ 7. Stuck ============================
 {
-  const s = content("Why does the chain get stuck near one frequency?", "Animation",
-    "Four chains start at different frequencies on the 40-night simulated star. Left: small steps only. Each chain climbs onto the nearest peak and stays there, because to reach another peak it would have to step down into a valley where the posterior is almost zero, and those proposals are almost always rejected. The R-hat statistic compares the chains: values near 1 mean they agree. Left it stays far above 1. Right: the same chains with 5 percent long jumps to a random frequency. Now they hop between peaks and R-hat drops toward 1. Every chain on the left is still a correct MH chain, with the posterior as its stationary distribution. It just takes too long to get there.");
-  gif(s, "anim_stuck_vs_jumps.gif", M, 1.5, 9.2, "Animation: four chains with small steps stay stuck; with 5% long jumps they mix");
-  stat(s, 10.1, 1.6, 2.6, "≈350,000", "steps to forget the start: small steps only");
-  stat(s, 10.1, 3.3, 2.6, "≈1,000", "steps with 5% long jumps", C.accent2);
-  label(s, 10.1, 5.0, 2.6, 1.4, "Stationary ≠ converged: a correct chain can be useless if it can't cross the valleys.", { fontSize: 13, color: C.accent5 });
-}
-{
-  const s = content("How long is too long? The second eigenvalue", "Measuring convergence",
-    "How do I get the 350,000 number? On a fine grid, the MH chain is a big matrix of transition probabilities, K. The posterior is its fixed point: pi times K equals pi. The distance from the chain's distribution to pi shrinks like lambda two to the power n, where lambda two is the second-largest eigenvalue. So one over one minus lambda two is the number of steps to shrink the distance by a factor of e. For small steps only, lambda two is 0.999997: about 350,000 steps. With 5 percent long jumps it drops to 0.999: about 1,000 steps. The left panel shows basins of attraction: if the chain only went uphill, every starting frequency in a shaded region would end at that peak. This is the idea from Levin's thesis on iterated maps: fixed points, how fast iterates approach them, and their basins.");
-  img(s, "basins.png", M, 1.5, 12.1, aspectOf("basins.png"), "Basins of attraction and convergence rates");
-  eq(s, M, 5.5, 12.1, 0.85, "π K = π       distance to π  ∝  λ₂ⁿ       relaxation time = 1 / (1 − λ₂)", 20);
+  const s = content("Why does the chain get stuck near one frequency?", "When MH fails",
+    "Left: four chains with only small steps, on a simulated star whose true frequency is the dashed line. Each chain gets trapped on whichever peak it started near, for tens of thousands of steps. They disagree, which is exactly what R-hat detects. Every chain is still a valid MH chain: the posterior is still its stationary distribution. But stationary is not converged: it would take far too long to get there. Writing the chain out as a matrix and computing its second eigenvalue gives the relaxation time: about 350,000 steps for the plain walk, about 1,000 with occasional long jumps. Right: with 5% long jumps the chains mix and agree.");
+  img(s, "regII_traces.png", M, 1.5, 8.3, aspectOf("regII_traces.png"), "Trace plots: random walk stuck vs random walk with jumps mixing");
+  stat(s, 9.3, 1.7, 3.4, "≈350,000", "steps to forget the start: small steps only");
+  stat(s, 9.3, 3.4, 3.4, "≈1,000", "steps with 5% long jumps (second eigenvalue of the chain)", C.accent2);
+  label(s, 9.3, 5.1, 3.4, 1.3, "Stationary ≠ converged: a correct chain can still be useless if it can't cross the valleys.", { fontSize: 14, color: C.accent5 });
 }
 
-// =====================================================================
-section("The fix");
-divider("Part 4 · The fix: smart jumps, kept fair", "The Hastings correction",
-  "Uniform jumps fix the simulated star, but on real stars the peaks are a thousand times narrower, so a uniform jump almost never lands on one. So I jump to likely places instead.");
+
+// Animation: four chains, small steps only (left) vs 5% long jumps (right).
 {
-  const s = content("Choice 5: a jump machine aimed at likely frequencies", "Our sampler",
-    "On real stars a uniform jump almost never lands on a peak, because each peak is a few millionths of a cycle per day wide. So I built a jump machine, g, aimed at likely places. I take the six highest periodogram peaks. For each I add half and double the frequency, because eclipsing binaries often look like half their true period, and the daily aliases plus and minus one and two cycles per day, because ground telescopes only observe at night. I measure each candidate's width and size with a small exact grid, then g is a mixture of Gaussians at those spots, a bit wider than the peaks, with weights flattened so small peaks still get visited, plus 5 percent uniform anywhere so no frequency is ever impossible. Notice in the picture: the jump machine proposes the 0.63 peak much more often than the posterior deserves.");
-  img(s, "proposal_g.png", M + 0.65, 1.4, 10.8, aspectOf("proposal_g.png"), "Posterior and the jump machine g");
-  label(s, M, 6.2, 12.1, 0.5, "Candidates: 6 periodogram peaks, + half, double, ±1 and ±2 c/d aliases · widths 1.5× peak · weights flattened · 5% uniform floor · 30% of moves are jumps", { fontSize: 12.5, color: C.accent5 });
-}
-{
-  const s = content("The Hastings correction keeps the jumps fair", "Why the extra ratio",
-    "The jump machine is not symmetric: it proposes some places much more eagerly than others. If I used the plain rule, the chain would visit those favourite spots too often, and the histogram would be wrong. Hastings fixed this in 1970 with one extra ratio: g at the old spot over g at the new spot. Example: if the machine proposes spot B ten times more often than spot A, then moves into B are accepted ten times less readily, and moves back into A ten times more readily. The bias cancels exactly, and detailed balance holds again. The table is from the live-demo notebook. With the correction, the share of steps near the two main peaks is 46 and 40 percent against the exact 44 and 42. Without it, 58 and 35: wrong. And the scary part: R-hat is 1.00 in both cases. The chains agree with each other on the wrong answer, so agreement alone is not proof of correctness.");
-  eq(s, M, 1.55, 12.1, 1.2, "α = min( 1,  [π(f′) · g(f)] / [π(f) · g(f′)] )", 28);
-  choice(s, M, 3.0, 3.9, 3.3, "Intuition", "If the machine proposes B ten times as often as A, moves into B are discounted by 10 and moves into A boosted by 10. The over-eager proposals cancel.");
-  choice(s, M + 4.1, 3.0, 3.9, 3.3, "In the code", "log α = log π(f′) − log π(f) + log g(f) − log g(f′)\n\nSmall steps stay symmetric, so they use the plain rule. Only jumps get the extra term.");
-  const t = [["Demo star", "exact", "with", "without"], ["f ≈ 0.37", "44%", "46%", "58%"], ["f ≈ 0.63", "42%", "40%", "35%"], ["R-hat", "", "1.00", "1.00"]];
-  s.addTable(t.map((r, i) => r.map((c, j) => ({ text: c, options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : (j === 3 && i < 3 ? { color: "D64545", bold: true } : {}) }))),
-    { x: M + 8.2, y: 3.0, w: 3.9, colW: [1.2, 0.85, 0.9, 0.95], fontSize: 13, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.45, align: "center", objectName: "hastings demo table" });
-  label(s, M + 8.2, 4.95, 3.9, 1.3, "Without the correction the chains still agree (R-hat 1.00), on the wrong answer.", { fontSize: 13, color: C.accent3 });
-}
-{
-  const s = content("Choice 6: chains, starts, length, warm-up", "Running the sampler",
-    "Every star gets several independent chains: three in the survey, four for the candidates and predictions. They start in different places on purpose: one at the best candidate peak, one at a random candidate, one anywhere. If they end up agreeing, that's evidence they found everything. Each chain runs two to four thousand steps; I throw away the first 20 percent as warm-up, because the start is arbitrary. Then I group the pooled samples into peaks, splitting wherever there's a gap wider than one over the time span, and report the top three peaks with the share of samples in each. That share is the posterior probability of that period.");
-  choice(s, M, 1.55, 3.9, 2.3, "3–4 chains", "Independent chains with different random seeds, so I can check that they agree.");
-  choice(s, M + 4.1, 1.55, 3.9, 2.3, "Spread-out starts", "Best candidate peak · random candidate · anywhere in range.");
-  choice(s, M + 8.2, 1.55, 3.9, 2.3, "2,000–4,000 steps", "First 20% dropped as warm-up (the start is arbitrary). 30% jumps, 70% small steps.");
-  choice(s, M, 4.05, 5.9, 2.3, "Report peaks, not just a number", "Pooled samples are grouped into peaks (gap > 1/T). I report the top 3 periods and the share of samples in each, e.g. P = 2.4156 d with p = 1.00.");
-  choice(s, M + 6.2, 4.05, 5.9, 2.3, "Detect, then vet", "Bayes factor (periodic vs constant brightness) says if there's a signal at all. The posterior then says which period.");
-}
-{
-  const s = content("Choice 7: how I check the chains", "Diagnostics",
-    "I never trust a single chain. Three checks. R-hat compares the spread within each chain to the spread between chains; near one means they agree. Effective sample size says how many independent draws the correlated chain is worth. And for every star I compute the probability of each candidate peak a second, independent way, by direct numerical integration over the small grids around each peak, and compare with the chain. On simulated stars I also compare with the exact grid answer. On real stars, the final check is the outside world: catalogues and Gaia.");
-  const rows = [["Check", "What it asks", "Pass"], ["Split R-hat", "Do the chains, and the two halves of each chain, agree?", "≈ 1.00 (survey median 1.003)"],
-    ["Effective sample size", "How many independent draws is the chain worth?", "Hundreds or more"],
-    ["Quadrature cross-check", "Does the chain's peak probability match direct integration around each candidate?", "Same top peak"],
-    ["Answer key (simulated only)", "Does the histogram match the exact grid posterior?", "Peak shares within a few %"],
-    ["The outside world (real stars)", "Do catalogues and Gaia DR4 agree with the period?", "93.8% recovered; 16 of 17 Gaia periods agree"]];
-  s.addTable(rows.map((r, i) => r.map((c) => ({ text: c, options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : {} }))),
-    { x: M, y: 1.6, w: 12.1, colW: [3.0, 5.6, 3.5], fontSize: 15, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.7, valign: "middle", objectName: "diagnostics table" });
-}
-{
-  const s = content("Every choice, and why", "Summary",
-    "This slide is the summary of every design decision. Read down the left column; for each, the right column says why.");
-  const rows = [["Choice", "What I chose", "Why"],
-    ["Sample space", "Frequency f only", "Everything else integrated out exactly → 1-D chain"],
-    ["Model", "1 (simulated) or 3 (real) harmonics + Gaussian noise", "Simplest model that can draw an eclipse"],
-    ["Noise", "Error bars × fitted scale s; offset per camera chip", "Survey error bars are too small; chips differ"],
-    ["Prior", "Uniform in frequency; 2/T to 10 cycles/day", "Peaks equally wide in f; covers 2.4 h to years"],
-    ["Small step", "Gaussian, 2.4 × peak width", "Maximises effective samples (≈44% accepted)"],
-    ["Jumps", "30%: mixture at periodogram peaks, ½×, 2×, daily aliases, +5% uniform", "Peaks are too narrow for a random walk to cross"],
-    ["Correction", "Hastings ratio g(f)/g(f′)", "Jump machine isn't symmetric; keeps π exact"],
-    ["Chains", "3–4 chains, spread-out starts, 20% warm-up", "Disagreement exposes trapped chains"],
-    ["Checks", "R-hat, ESS, quadrature, answer key, Gaia", "A correct chain can still be stuck"]];
-  s.addTable(rows.map((r, i) => r.map((c, j) => ({ text: c, options: i === 0 ? { bold: true, color: "FFFFFF", fill: { color: HEX.navy } } : (j === 0 ? { bold: true } : {}) }))),
-    { x: M, y: 1.5, w: 12.1, colW: [2.0, 5.3, 4.8], fontSize: 13, color: HEX.ink, border: { type: "solid", color: HEX.grid, pt: 1 }, rowH: 0.48, valign: "middle", objectName: "choices table" });
-}
-{
-  const s = divider("Live demo", "Jupyter notebook: demo/MH_live_demo.ipynb",
-    "Switch to the notebook. Kernel, Restart and Run All; it takes under a minute. Walk through: the synthetic star; the exact posterior with two nearly equal peaks at 0.37 and 0.63; small steps only, R-hat near 10; five percent uniform jumps, R-hat about 1.2; smart jumps with the Hastings correction, R-hat 1.00 and peak shares matching the exact answer; the step-size table; the live animation. If there's time, change the number of nights or the seed and rerun.");
+  const s = content("What does getting stuck look like while it happens?", "Animation",
+    "Four chains start at different frequencies on the 40-night simulated star. On the left they only take small steps. Each chain climbs onto the nearest peak and stays there, because reaching another peak means proposing a frequency in a valley where the posterior density is almost zero, and those proposals are almost always rejected. R-hat compares the chains; values near one mean they agree. On the left it stays far above one. On the right, the same chains also make a long jump to a random frequency five percent of the time. They move between peaks, and R-hat falls toward one.\n\nSource: figs/anim_stuck_vs_jumps.gif, made by scripts/make_animations.py.");
+  lead(s, "With small steps only, each chain stays on the peak it starts near. Occasional long jumps let them move between peaks.", 0.95);
+  gif(s, "anim_stuck_vs_jumps.gif", M, 2.6, 9.0, "Animation: four chains with small steps stay on separate peaks; with 5% long jumps they move between peaks");
+  bigstat(s, 9.95, 2.7, 2.75, "≈350,000", "steps to forget the start: small steps only");
+  bigstat(s, 9.95, 4.5, 2.75, "≈1,000", "steps with 5% long jumps", C.accent2);
 }
 
-// =====================================================================
-section("Real stars");
-divider("Part 5 · Real stars", "Validation, search, and Gaia DR4", "Now the same sampler on real data.");
+// Second eigenvalue of the MH transition matrix and the basins of attraction.
 {
-  const s = content("Does it work on real stars?", "Validation on 60,000 known stars",
-    "We ran the sampler on 60,000 stars that already have catalogued periods. It recovered 93.8 percent of the pulsating stars' periods, and the chains agreed (median R-hat 1.003). But the probabilities are overconfident: when the posterior says 97 percent, it's right about 88 percent of the time. That is not the sampler's fault: the sampler faithfully reports the posterior. It's the model: a smooth three-harmonic wave with Gaussian noise is too simple for real stars.");
-  img(s, "survey_calibration.png", 7.5, 1.45, 4.9, aspectOf("survey_calibration.png"), "Calibration: posterior probability vs fraction correct");
-  stat(s, M, 1.7, 3.2, "93.8%", "of pulsating-star periods recovered");
-  stat(s, 3.9, 1.7, 3.2, "1.003", "median R-hat: chains agree");
-  stat(s, M, 3.5, 3.2, "97% → 88%", "stated vs actual: overconfident", C.accent3);
-  label(s, M, 5.3, 6.5, 1.2, "The sampler reports the posterior faithfully; the model is too simple. Honest uncertainty needs a better model, not a better chain.", { fontSize: 15, color: C.accent5 });
+  const s = content("How many steps does the chain need to forget its start?", "Measuring convergence",
+    "On a fine grid of frequencies, the Metropolis–Hastings chain is a large matrix of transition probabilities, K. The posterior is its fixed point: pi times K equals pi. The distance between the chain's distribution and the posterior shrinks like the second-largest eigenvalue, lambda two, to the power n. So one over one minus lambda two is the number of steps needed to shrink that distance by a factor of e. With small steps only, that is about 350,000 steps. With five percent long jumps, about 1,000. The left panel shows basins of attraction: if the chain only moved uphill, every starting frequency in a shaded region would end at that region's peak. This is the same idea as Levin's thesis on iterated maps: fixed points, how fast iterates approach them, and their basins.\n\nSource: results/basins.json, made by starsearch/basins.py (mh_kernel, spectrum, relaxation_time, basins).");
+  lead(s, "The second eigenvalue of the transition matrix gives the number of steps needed to forget the start.", 0.95);
+  img(s, "basins.png", M + 0.6, 2.55, 10.85, aspectOf("basins.png"), "Basins of attraction and convergence rates");
+  eq(s, M, 6.0, 12.05, 0.7, "π K = π        distance to π  ∝  λ₂ⁿ        steps to forget the start ≈ 1 / (1 − λ₂)", 18);
+}
+
+// ============================ Part 4: the fix ============================
+section("How do I fix it?");
+divider("How do I fix it without biasing the answer?", "Long jumps aimed at likely frequencies, plus the Hastings correction",
+  "Uniform jumps fix the simulated star. On real stars the peaks are about a thousand times narrower, so a uniform jump almost never lands on one. So I aim the jumps at likely frequencies, and then I have to correct for that.");
+
+// Choice 5a. The jump rule g compared with the posterior on the simulated star.
+{
+  const s = content("Where should the long jumps land on a real star?", "Sampler choice 5",
+    "On real stars a uniform jump almost never lands on a peak, because each peak is a few millionths of a cycle per day wide. So I built a jump rule, g, that proposes likely frequencies more often. The picture compares g with the posterior. Notice that g proposes the peak near 0.63 much more often than the posterior deserves. That imbalance is fine as long as I correct for it, which is the next slide but one.\n\nSource: figs/proposal_g.png, made by scripts/proposal_figure.py using Proposal in starsearch/sampler.py.");
+  lead(s, "I aim long jumps at likely frequencies, so the jump rule g is not shaped like the posterior.", 0.7);
+  img(s, "proposal_g.png", M + 1.25, 2.3, 9.55, aspectOf("proposal_g.png"), "Posterior compared with the jump rule g");
+  caption(s, 6.5, "g proposes the 0.63 peak far more often than its posterior probability.", 0.4);
+}
+
+// Choice 5b. How the jump rule is built (expand_candidates, refine, Proposal in sampler.py).
+{
+  const s = content("How is the jump rule built?", "Sampler choice 5",
+    "Thirty percent of moves are long jumps drawn from g. I start from the six tallest periodogram peaks. For each I add half and double the frequency, because an eclipsing binary often shows half its true period, and the daily aliases at plus and minus one and two cycles per day, because a ground telescope only observes at night. A small exact grid around each candidate gives its width and height. Then g is a mixture of bumps at those places, a bit wider than the peaks, with weights flattened so small peaks still get visited. Five percent of g is spread evenly over the whole range, so no frequency is ever impossible.\n\nSource: periodogram_peaks, expand_candidates, refine and Proposal in starsearch/sampler.py.");
+  lead(s, "30% of moves are long jumps drawn from a mixture of bumps placed at likely frequencies.", 0.7);
+  terms(s, 2.45, [
+    ["Starting places", "The six tallest periodogram peaks."],
+    ["Related places", "Half and double each one (eclipsing binaries), and ±1 and ±2 cycles per day (night-only observing)."],
+    ["Bump shape", "Each bump is 1.5 times its peak’s width. Weights are flattened so small peaks still get visited."],
+    ["Safety floor", "5% of g is spread evenly, so no frequency is ever impossible."],
+  ]);
+}
+
+// The Hastings correction for an asymmetric proposal.
+{
+  const s = content("Why does a lopsided jump rule need a correction?", "Keeping the jumps fair",
+    "The jump rule proposes some frequencies much more often than others. With the plain acceptance rule, the chain would visit those favourite frequencies too often and the shares of steps would be wrong. Hastings added one ratio in 1970: g at the current frequency over g at the proposed one. If g proposes frequency B ten times as often as A, then moves into B are accepted ten times less readily and moves into A ten times more readily. The bias cancels and detailed balance holds again. Small steps are symmetric, so they keep the plain rule; only the long jumps get the extra term.\n\nSource: mh_chain in starsearch/sampler.py.");
+  lead(s, "One extra ratio, g(f) / g(f′), cancels the jump rule’s favourites.", 0.7);
+  eq(s, M, 2.35, 12.05, 0.95, "α = min( 1,  [π(f′) · g(f)]  /  [π(f) · g(f′)] )", 24);
+  terms(s, 3.6, [
+    ["Without it", "The chain visits the frequencies g favours too often."],
+    ["With it", "If g proposes B ten times as often as A, moves into B are accepted ten times less readily."],
+    ["In the code", "log α = log π(f′) − log π(f) + log g(f) − log g(f′), for long jumps only."],
+  ]);
+}
+
+// Live-demo numbers: shares of steps near the two main peaks, with and without the correction.
+{
+  const s = content("What goes wrong if I leave the correction out?", "From the live demo",
+    "These numbers come from the live demo notebook. The exact shares of probability near the two main peaks are 44 and 42 percent. With the Hastings correction, the chains spent 46 and 40 percent of their steps there. Without it, 58 and 35 percent: the chain over-visits the peak the jump rule favours. R-hat is 1.00 in both runs. The chains agree with each other even when they agree on the wrong answer, so agreement alone does not prove correctness.\n\nSource: demo/MH_live_demo.ipynb (SEED = 12, 20,000 steps per chain, 4,000 warm-up).");
+  lead(s, "Both runs report R-hat = 1.00, but only the corrected run matches the exact answer.", 0.7);
+  table(s, [
+    ["", "Exact", "With correction", "Without correction"],
+    ["Share near f ≈ 0.37", "44%", "46%", "58%"],
+    ["Share near f ≈ 0.63", "42%", "40%", "35%"],
+    ["R-hat", "—", "1.00", "1.00"],
+  ], { y: 2.5, colW: [3.65, 2.4, 3.0, 3.0], fontSize: 19, rowH: 0.7, align: "center" });
+  label(s, M, 5.55, 12.05, 0.9, "Chains that agree can still agree on the wrong answer.", { fontSize: 19 });
+}
+
+// Choice 6. Chains, starting points, length and warm-up (analyse in sampler.py).
+{
+  const s = content("How do I run the chains?", "Sampler choice 6",
+    "Every star gets several independent chains: three in the survey, four for the candidates. They start in different places on purpose: one at the best candidate peak, one at a random candidate, and one anywhere in the range. If they still agree at the end, that is evidence none of them is stuck. Each chain runs two to four thousand steps, and I drop the first 20 percent as warm-up because the start is arbitrary. Then I group the pooled samples into peaks, splitting wherever there is a gap wider than one over the time span, and report the top three peaks with the share of samples in each.\n\nSource: analyse and modes_from_samples in starsearch/sampler.py.");
+  lead(s, "Several chains from spread-out starts, so a stuck chain shows up as disagreement.", 0.7);
+  terms(s, 2.45, [
+    ["Number of chains", "Three per star in the survey, four for the candidates."],
+    ["Starting points", "The best candidate peak, a random candidate, and anywhere in the range."],
+    ["Length and warm-up", "2,000 to 4,000 steps per chain. The first 20% is dropped because the start is arbitrary."],
+    ["What I report", "The top three peaks and the share of samples in each, e.g. P = 2.4156 days with share 1.00."],
+  ]);
+}
+
+// Choice 7. The checks applied to every chain.
+{
+  const s = content("How do I check the chains?", "Sampler choice 7",
+    "I never trust a single chain. Split R-hat compares the spread within each chain, and within each half of a chain, to the spread between them; near one means they agree. Effective sample size says how many independent draws the correlated chain is worth. For every star I also calculate the probability of each candidate peak a second way, by direct numerical integration on the small grids around each peak, and compare it with the chain. On the simulated star I compare with the exact grid answer. On real stars the last check is outside data: known catalogues and Gaia DR4.\n\nSource: split_rhat and effective_sample_size in stellar_mh.py; split_rhat in starsearch/sampler.py; results/survey_summary.json; results/dr4/README.md.");
+  lead(s, "I check that the chains agree and that a second calculation gives the same answer.", 0.7);
+  terms(s, 2.45, [
+    ["Split R-hat", "Do the chains, and both halves of each chain, agree? Survey median 1.003."],
+    ["Effective samples", "How many independent draws is the correlated chain worth? I want hundreds or more."],
+    ["Second calculation", "Direct integration around each candidate peak must pick the same top peak."],
+    ["Outside data", "Exact grid for the simulated star. Known catalogues and Gaia DR4 for real stars."],
+  ]);
+}
+
+// Summary of every choice, split in two so the text stays large.
+{
+  const s = content("Which modelling choices did I make, and why?", "Summary 1 of 2",
+    "This is the summary of the modelling choices. For each one, the right column says why I chose it.\n\nSource: stellar_mh.py and starsearch/model.py.");
+  table(s, [
+    ["Choice", "What I chose", "Why"],
+    ["Sample space", "Frequency f only", "Everything else is integrated out exactly, so the chain is one-dimensional"],
+    ["Model", "1 wave (simulated) or 3 waves (real), plus Gaussian noise", "The simplest model that can draw an eclipse"],
+    ["Noise", "Error bars × fitted scale s; an offset per camera chip", "Survey error bars are too small, and chips differ"],
+    ["Prior", "Uniform in frequency, 2/T to 10 cycles per day", "Peaks are equally wide in frequency; covers 2.4 hours to years"],
+  ], { y: 1.6, colW: [2.3, 4.85, 4.9], fontSize: 17, rowH: [0.6, 1.0, 1.0, 1.0, 1.0] });
 }
 {
-  const s = content("From 1.7 million stars to 38", "The pipeline",
-    "Step one is a fast screen: a Lomb–Scargle periodogram keeps only strong repeating signals, about eleven thousand stars. Step two is MH on each, for the period and how sure we are. Step three throws out fakes. Step four checks the survivors against the catalogues of known variables. 38 were not in any catalogue we checked.");
+  const s = content("Which sampler choices did I make, and why?", "Summary 2 of 2",
+    "This is the summary of the sampler choices. For each one, the right column says why I chose it.\n\nSource: starsearch/sampler.py and results.json, step_study.");
+  table(s, [
+    ["Choice", "What I chose", "Why"],
+    ["Small step", "Gaussian, 2.4 × peak width", "The most effective samples per step (about 44% accepted)"],
+    ["Long jumps", "30% of moves, aimed at likely frequencies, plus a 5% even floor", "Peaks are too narrow for small steps to cross"],
+    ["Correction", "Hastings ratio g(f) / g(f′)", "The jump rule is lopsided; this keeps the target exact"],
+    ["Chains", "3–4 chains, spread-out starts, 20% warm-up", "Disagreement exposes stuck chains"],
+    ["Checks", "R-hat, effective samples, direct integration, Gaia", "A correct chain can still be stuck"],
+  ], { y: 1.6, colW: [2.3, 4.85, 4.9], fontSize: 17, rowH: [0.6, 0.9, 0.9, 0.9, 0.9, 0.9] });
+}
+
+// ============================ Live demo ============================
+divider("Can you watch it work on a synthetic star?", "Live demo: demo/MH_live_demo.ipynb",
+  "I switch to the notebook and run Kernel, Restart and Run All; it takes under a minute. I walk through: the synthetic star; the exact posterior with two nearly equal peaks near 0.37 and 0.63; small steps only, with R-hat near 10; five percent uniform jumps, with R-hat about 1.2; aimed jumps with the Hastings correction, with R-hat 1.00 and peak shares close to the exact answer; the same jumps without the correction; the step-size table; and the live animation. If there is time, I change the seed or the number of nights and run it again.\n\nSource: demo/MH_live_demo.ipynb and demo/README.md.");
+
+// ============================ Part 5: real stars ============================
+section("Does it work on real stars?");
+divider("Does it work on real stars?", "Validation, the search, and Gaia DR4", "Now the same sampler on real survey data.");
+
+// Validation on stars with catalogued periods (survey_summary.json).
+{
+  const s = content("Does it recover periods we already know?", "Validation on 60,000 known stars",
+    "I ran the sampler on about 60,000 stars that already have catalogued periods. It recovered 93.8 percent of the pulsating stars' periods, and the chains agreed, with a median R-hat of 1.003. But the probabilities are overconfident: when the posterior says 97 percent, it is right about 88 percent of the time. That is not the sampler's fault, because the sampler reports the posterior faithfully. It is the model: a smooth three-wave curve with Gaussian noise is too simple for real stars.\n\nSource: results/survey_summary.json and figs/survey_calibration.png.");
+  lead(s, "The chains agree and find the right period, but the model is overconfident.", 0.7);
+  bigstat(s, M, 2.5, 3.2, "93.8%", "of pulsating-star periods recovered");
+  bigstat(s, 3.95, 2.5, 3.2, "1.003", "median R-hat: the chains agree");
+  bigstat(s, M, 4.3, 6.4, "97% → 88%", "stated probability vs how often it was right", C.accent3);
+  img(s, "survey_calibration.png", 7.75, 2.35, 4.9, aspectOf("survey_calibration.png"), "Calibration: posterior probability against fraction correct");
+}
+
+// The search funnel.
+{
+  const s = content("How did 1.7 million stars become 38?", "The search",
+    "Step one is a fast screen: a Lomb–Scargle periodogram keeps only stars with a strong repeating signal, about eleven thousand. Step two is Metropolis–Hastings on each one, for the period and how sure I am. Step three removes fake signals from the daily cycle, the Moon, the seasons and nearby stars, and checks that both halves of the data agree. Step four compares the survivors with catalogues of known variable stars. 38 were not in any catalogue I checked.\n\nSource: results/bulk_final_candidates.csv, results/bulk_north_final_candidates.csv and catalogue/AKDH_candidates_v1.csv.");
   const rows = [
-    ["1,680,000", "stars searched (ZTF, Palomar)", "fast periodogram screen", 12.1],
-    ["≈11,000", "strong repeating signals", "Metropolis–Hastings: period + how sure", 9.0],
-    ["survivors", "real, not fakes", "day, Moon, seasons, neighbours, both halves, by eye", 6.4],
-    ["38", "not in any catalogue we checked", "24 eclipsing · 14 contact binary or pulsator", 4.0],
+    ["1,680,000", "stars searched (ZTF)", "fast periodogram screen", 12.05],
+    ["≈11,000", "strong repeating signals", "Metropolis–Hastings: period and how sure", 9.6],
+    ["survivors", "real, not fakes", "day, Moon, seasons, neighbours, both halves", 7.2],
+    ["38", "not in any catalogue I checked", "24 eclipsing · 14 contact binary or pulsator", 5.4],
   ];
   rows.forEach(([big, sub, how, w], i) => {
-    const y = 1.55 + i * 1.25, x = M + (12.1 - w) / 2;
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h: 1.05, rectRadius: 0.08, fill: { color: i === 3 ? C.accent3 : C.text2 }, line: { color: i === 3 ? C.accent3 : C.text2 }, objectName: "funnel stage" });
-    s.addText([{ text: big + "  ", options: { fontFace: "Cambria", fontSize: 24, bold: true } }, { text: sub, options: { fontSize: 15 } }],
+    const y = 1.55 + i * 1.28, x = M + (12.05 - w) / 2;
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w, h: 1.12, rectRadius: 0.08, fill: { color: i === 3 ? C.accent3 : C.text2 }, line: { color: i === 3 ? C.accent3 : C.text2 }, objectName: "funnel stage" });
+    s.addText([{ text: big + "  ", options: { fontFace: "Cambria", fontSize: 24, bold: true } }, { text: sub, options: { fontSize: 17 } }],
       { x: x + 0.2, y, w: w - 0.4, h: 0.6, color: C.background1, align: "center", valign: "bottom", margin: 0 });
-    s.addText(how, { x: x + 0.2, y: y + 0.6, w: w - 0.4, h: 0.4, fontSize: 13, color: i === 3 ? C.background1 : C.accent1, align: "center", valign: "top", margin: 0 });
+    s.addText(how, { x: x + 0.2, y: y + 0.62, w: w - 0.4, h: 0.45, fontSize: 15, color: i === 3 ? C.background1 : C.accent1, align: "center", valign: "top", margin: 0 });
   });
 }
+
+// Six of the 38, folded at the MH period.
 {
-  const s = content("38 candidate variable stars", "Results",
-    "Six of the 38, each folded at the period MH found. Top row: eclipsing binaries. Bottom right two: shorter, smoother cycles, contact binaries or pulsating stars. The names are IAU-style: our catalogue acronym AKDH, then J and the star's position.");
-  img(s, "gallery.png", M + 0.9, 1.4, 10.3, aspectOf("gallery.png"), "Six candidate variable stars folded at their periods");
-  label(s, M, 6.38, 12.1, 0.4, "24 eclipsing binaries · 14 contact binaries or pulsators · named AKDH J<position>", { fontSize: 14, color: C.accent5, align: "center" });
+  const s = content("What do the 38 candidates look like?", "Results",
+    "These are six of the 38, each folded at the period Metropolis–Hastings found. The top row are eclipsing binaries. The bottom right two have shorter, smoother cycles: contact binaries or pulsating stars. The names follow the IAU style: our catalogue acronym AKDH, then J and the star's position.\n\nSource: figs/gallery.png, made by scripts/talk_figures.py; catalogue/AKDH_candidates_v1.csv.");
+  img(s, "gallery.png", M + 1.35, 1.45, 9.4, aspectOf("gallery.png"), "Six candidate variable stars folded at their periods");
+  caption(s, 6.0, "24 eclipsing binaries · 14 contact binaries or pulsators · named AKDH J<position>", 0.5);
 }
+
+// Gaia DR4 comparison (results/dr4).
 {
-  const s = content("Gaia DR4 checked them the next day", "Independent confirmation",
-    "Gaia Data Release 4 came out on 2 December 2026, after our candidate lists were committed to GitHub. Gaia is a space telescope: no nights, no Moon, no seasons. It flags 36 of our 38 stars as variable. For 17 it publishes an eclipsing-binary period: 7 match ours exactly and 9 are exactly twice ours, which is expected for eclipsing binaries with two similar eclipses, where the brightness pattern repeats twice per orbit. Only one disagrees. Because Gaia now catalogues many of them too, the right claim is independently identified before Gaia DR4 and confirmed by it.");
-  stat(s, M, 1.6, 3.8, "36 / 38", "flagged variable by Gaia DR4", C.accent2);
-  stat(s, 4.6, 1.6, 3.8, "16 / 17", "eclipsing-binary periods agree with ours");
-  stat(s, 8.6, 1.6, 3.8, "7 + 9", "same period · exactly twice ours (two similar eclipses per orbit)");
-  body(s, M, 3.7, 12.1, 2.6, [
-    "Gaia is a space telescope: none of our ground-based fakes (day, Moon, seasons) can apply",
-    "Our lists were committed to GitHub on 27 Nov, 28 Nov and 1 Dec, before DR4 (2 Dec)",
-    "Honest claim: independently identified before Gaia DR4, and confirmed by it",
-    "3 stars stay unconfirmed: 2 Gaia calls non-variable, 1 period disagrees",
-  ], 17);
+  const s = content("Did Gaia DR4 confirm them?", "Independent confirmation",
+    "Gaia Data Release 4 came out on 2 December 2026, after my candidate lists were committed to GitHub on 27 November, 28 November and 1 December. Gaia is a space telescope, so there are no nights, no Moon and no seasons. It flags 36 of the 38 stars as variable. For 17 it publishes an eclipsing-binary period: 7 match mine and 9 are exactly twice mine, which is expected when the two eclipses look alike and the pattern repeats twice per orbit. One disagrees. Because Gaia now catalogues many of them too, the honest claim is: identified independently before Gaia DR4, and confirmed by it.\n\nSource: results/dr4/README.md and results/dr4/dr4_comparison.csv.");
+  lead(s, "Gaia, a space telescope, flags 36 of my 38 candidates as variable.", 0.7);
+  bigstat(s, M, 2.45, 3.8, "36 / 38", "flagged variable by Gaia DR4", C.accent2);
+  bigstat(s, 4.75, 2.45, 3.8, "16 / 17", "eclipsing-binary periods agree with mine");
+  bigstat(s, 8.9, 2.45, 3.75, "7 + 9", "the same period · exactly twice mine");
+  terms(s, 4.3, [
+    ["Timing", "My lists were on GitHub on 27 Nov, 28 Nov and 1 Dec, before DR4 on 2 Dec."],
+    ["Not confirmed", "2 stars Gaia calls non-variable; 1 star whose period disagrees."],
+  ]);
 }
+
+// Honest limits.
 {
-  const s = content("What we can and can't claim", "Honest limits",
-    "Be upfront. The posterior is overconfident. For eclipsing binaries the true orbital period is often twice what the sampler reports, because it measures the repeating brightness pattern. Gaia DR4 catalogues many of these stars too, so they're independent identifications, not sole discoveries. And they're candidates until a VSX moderator verifies them.");
-  body(s, M, 1.6, 12.1, 4.8, [
-    "Probabilities are overconfident: a stated 97% was right ≈88% of the time",
-    "The model measures the repeating pattern: for eclipsing binaries the orbit is often 2× that",
-    "Gaia DR4 also catalogues many of the 38: we identified them independently, before DR4 was released",
-    "They are candidates until a VSX moderator verifies them",
-  ], 19);
+  const s = content("What can’t I claim?", "Honest limits",
+    "I want to be upfront about the limits. The posterior is overconfident. For eclipsing binaries the true orbital period is often twice what the sampler reports, because the model measures the repeating brightness pattern. Gaia DR4 catalogues many of these stars too, so they are independent identifications, not sole discoveries. And they are candidates until a VSX moderator verifies them.\n\nSource: results/survey_summary.json and results/dr4/README.md.");
+  lead(s, "The sampler is sound; the model and the discovery claim have limits.", 0.7);
+  terms(s, 2.45, [
+    ["Overconfident", "A stated 97% was right about 88% of the time."],
+    ["Pattern, not orbit", "For eclipsing binaries the orbit is often twice the period the model reports."],
+    ["Not sole discoveries", "Gaia DR4 also catalogues many of the 38. I found them independently, before DR4."],
+    ["Still candidates", "They stay candidates until a VSX moderator verifies them."],
+  ]);
 }
+
+// Takeaways.
 {
-  const s = content("What Metropolis–Hastings bought us", "Takeaways",
-    "Three things to remember. One: MH estimates the probability of a frequency range by counting visits to it, without ever computing the normalizing constant. Two: the posterior's shape decides whether a chain works. Needle-thin peaks separated by deep valleys trap a plain random walk; smart jumps with the Hastings correction fix it. Three: check your chains and your model. Chains that agree aren't enough if the model is too simple.");
-  const items = [
-    ["From a guess to a probability", "The share of steps in a frequency range estimates its posterior probability. Only ratios are needed."],
-    ["Shape decides success", "Needle peaks + deep valleys trap a random walk. Smart jumps + Hastings correction fix it (350× faster)."],
-    ["Check chains and model", "R-hat tells you chains agree; calibration tells you the model is honest. Ours: chains fine, model overconfident."],
-  ];
-  items.forEach(([h, t], i) => {
-    const x = M + i * 4.1;
-    card(s, x, 1.7, 3.85, 4.2);
-    label(s, x + 0.25, 1.95, 3.4, 0.9, h, { fontSize: 20, bold: true, fontFace: "Cambria", color: C.text2 });
-    label(s, x + 0.25, 3.0, 3.4, 2.7, t, { fontSize: 16 });
-  });
+  const s = content("What did Metropolis–Hastings give me?", "Takeaways",
+    "Three things to remember. First, Metropolis–Hastings estimates the probability of a frequency range by counting visits to it, without ever computing the normalizing constant. Second, the shape of the posterior decides whether a chain works: narrow peaks separated by deep valleys trap small steps, and aimed jumps with the Hastings correction fix that. Third, check both the chains and the model: chains that agree are not enough if the model is too simple.\n\nSource: the slides above.");
+  lead(s, "A probability for each period, from ratios alone, as long as the chain can explore.", 0.7);
+  terms(s, 2.45, [
+    ["Counting visits", "The share of steps in a frequency range estimates its posterior probability. Only ratios are needed."],
+    ["Shape decides", "Narrow peaks and deep valleys trap small steps. Aimed jumps with the Hastings correction fix it."],
+    ["Check both", "R-hat says the chains agree. Calibration says whether the model is honest. Mine: chains fine, model overconfident."],
+  ], { gap: 1.2 });
 }
+
+// Next steps and credits.
 {
-  const s = content("Next steps", "",
-    "Next: score the blind predictions committed before Gaia DR4, finish the live VSX search, and submit to VSX. The acknowledgement line about AI assistance is accurate: say it as written.");
-  body(s, M, 1.6, 12.1, 3.6, [
-    "Score our 3,085 blind period predictions, committed before Gaia DR4",
-    "Search the live VSX site for the remaining candidates, then submit, starting with AKDH J184333.95−010809.1 (P = 4.831 d)",
-    "Register the AKDH acronym with the IAU dictionary; archive the catalogue with a DOI",
-    "A better noise model, to fix the overconfidence",
-  ], 19);
-  label(s, M, 5.6, 12.1, 1.0, "Data: Zwicky Transient Facility (public), Gaia DR3 and DR4. Code: github.com/cognitogramma/StarSearch-. Code and analysis developed with AI assistance (Claude, ChatGPT).", { fontSize: 13, color: C.accent5 });
+  const s = content("What comes next?", "Next steps",
+    "Next, I will score the blind predictions committed before Gaia DR4, finish the search of the live VSX site, and submit the candidates. The acknowledgement about AI assistance is accurate, and I say it as written.\n\nSource: predictions/, catalogue/README.md and results/vsx_submission.");
+  lead(s, "Score the blind predictions, submit to VSX, and improve the model.", 0.7);
+  terms(s, 2.45, [
+    ["Blind predictions", "Score my 3,085 period predictions, committed before Gaia DR4."],
+    ["VSX", "Search the live VSX site for the rest, then submit, starting with AKDH J184333.95−010809.1 (P = 4.831 d)."],
+    ["Catalogue", "Register the AKDH acronym with the IAU dictionary and archive the catalogue with a DOI."],
+    ["Better model", "A better noise model, to fix the overconfidence."],
+  ]);
+  caption(s, 6.3, "Data: Zwicky Transient Facility (public), Gaia DR3 and DR4. Code: github.com/cognitogramma/StarSearch-. Code and analysis developed with AI assistance (Claude, ChatGPT).", 0.6);
 }
 
 const OUT = path.join(__dirname, "StarSearch_talk_detailed.pptx");
