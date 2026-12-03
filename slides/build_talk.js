@@ -158,12 +158,56 @@ section("Why Metropolis–Hastings");
 divider("Why Metropolis–Hastings?", "The intuition first, then the maths",
   "This section is the heart of the talk: the problem has a shape that makes simple methods fail, and MH is the tool built for that shape.");
 
+// One simulated star, observed on 40 nights. Keep its measurements fixed during MH.
+{
+  const s = content("What am I sampling?", "One simulated star",
+    "Imagine the telescope takes one snapshot on each of 40 nights. Each dot is one brightness measurement. Between those snapshots the star might have completed part of a cycle, or even a whole extra cycle. I keep every dot fixed. What changes from one step of my computer program to the next is my guess for how often this one star repeats. A sample is the frequency I record at the end of one step. If I stay at the same frequency twice, I record it twice.\n\nSource: data/regime_II.csv and the metropolis_hastings function in stellar_mh.py.");
+  const observations = fs.readFileSync(path.join(ROOT, "data", "regime_II.csv"), "utf8")
+    .trim().split(/\r?\n/).slice(1).map(row => row.split(",").map(Number));
+  label(s, M, 1.52, 12.05, 0.7, "One sample is one possible frequency for this star. Frequency counts brightness cycles per day.", { fontSize: 21 });
+  label(s, M, 2.52, 6.4, 0.5, "The same 40 measurements at every step", { fontSize: 17, bold: true });
+  s.addChart(pres.ChartType.scatter, [
+    { name: "Time (days)", values: observations.map(row => row[0]) },
+    { name: "Brightness", values: observations.map(row => row[1]) },
+  ], { x: M, y: 3.10, w: 6.2, h: 2.92, showLegend: false, chartColors: [HEX.blue],
+    lineSize: 0, lineDataSymbol: "circle", lineDataSymbolSize: 4,
+    catAxisMinVal: 0, catAxisMaxVal: 90, catAxisMajorUnit: 30,
+    valAxisMinVal: 8, valAxisMaxVal: 12, valAxisMajorUnit: 1,
+    showCatName: false, showCatAxisTitle: true, catAxisTitle: "Time (days)",
+    showValAxisTitle: true, valAxisTitle: "Brightness (simulation units)",
+    catAxisTitleFontSize: 12, valAxisTitleFontSize: 12, valAxisLabelFontSize: 12, catAxisLabelFontSize: 12,
+    valGridLine: { color: HEX.grid, size: 0.5 }, catGridLine: { style: "none" }
+  });
+  label(s, 7.15, 2.52, 5.45, 0.5, "Two possible readings of those dots", { fontSize: 17, bold: true });
+  label(s, 7.15, 3.24, 5.45, 0.55, "0.37 cycles per day", { fontSize: 25, bold: true, color: C.accent2 });
+  label(s, 7.15, 3.87, 5.45, 0.48, "One cycle about every 2.70 days", { fontSize: 18 });
+  label(s, 7.15, 4.65, 5.45, 0.55, "0.63 cycles per day", { fontSize: 25, bold: true, color: C.accent2 });
+  label(s, 7.15, 5.28, 5.45, 0.48, "One cycle about every 1.59 days", { fontSize: 18 });
+}
+
+{
+  const s = content("What is my target distribution?", "The same simulated star",
+    "Here, posterior means after seeing the measurements. Before seeing them, I give equal weight to equal-width frequency ranges inside my search limits. Then I ask how well a repeating wave at each frequency could explain the observed brightness. I allow the wave to be taller or shorter, to start at another point in its cycle, and to have a different average brightness. I combine these possibilities so that only frequency remains. This is why the full name is the marginal posterior distribution of frequency. The vertical bar means given: p of f given D.\n\nSource: log_posterior in stellar_mh.py and the simulated frequency limits in experiments.py.");
+  label(s, M, 1.55, 12, 0.80, "I want the probability of each possible frequency range, given this star’s brightness measurements.", { fontSize: 22, bold: true });
+  const rows = [
+    ["Before observing", "My prior gives equal weight to equal-width ranges from 0.02 to 1.5 cycles per day."],
+    ["Using the data", "At each frequency I compare repeating waves with the dots, allowing for noise and uncertainty in the wave’s shape."],
+    ["After observing", "The posterior tells me how much probability to assign to each frequency range."]
+  ];
+  rows.forEach(([term, definition], i) => {
+    const y = 2.72 + 1.04 * i;
+    label(s, M, y, 2.95, 0.65, term, { fontSize: 19, bold: true, color: C.accent2 });
+    label(s, 3.55, y, 8.85, 0.93, definition, { fontSize: 18 });
+  });
+  eq(s, M, 5.91, 12.05, 0.68, "Marginal posterior   p(f | D)   =   distribution of frequency f given the observed data D", 18);
+}
+
 // ============================ 4. Landscape ============================
 {
-  const s = content("Every possible period gets a score", "The posterior",
-    "For one real star, this is the score of every possible frequency (one over the period), given the data. That score is the posterior: how believable each period is. Left: the whole range, on a log scale. There are about forty thousand local peaks: aliases from the daily observing rhythm, half and double periods, noise. Right: zoom into the winning spike. It is only a few millionths of a cycle per day wide. The blue histogram is where the MH chain spent its time; the black curve is the exact answer. They match. That is the point of MH: the time the chain spends at each period IS the probability of that period.");
+  const s = content("What does the posterior look like for a real star?", "The posterior",
+    "Each point on the left represents a possible frequency for this star. Taller peaks mark frequencies that better explain the measurements. The right panel zooms in on the tallest peak. The bars count how often the chain visited small frequency ranges within that peak. Their shape agrees with the smooth curve calculated directly from the model.");
   img(s, "landscape.png", M, 1.55, 12.1, aspectOf("landscape.png"), "Posterior over frequency for a real star with a zoom on the top peak");
-  label(s, M, 5.75, 12.1, 0.9, `Real star AKDH J184333.95−010809.1: ${k(L.n_local_maxima)} local peaks, one winner. The chain's histogram (blue) matches the exact posterior (black): time spent at a period = its probability.`, { fontSize: 15, color: C.accent5 });
+  label(s, M, 5.75, 12.1, 0.9, `Real star AKDH J184333.95−010809.1: ${k(L.n_local_maxima)} local peaks, one winner. Near the tallest peak, the sampled frequencies (blue) follow the directly calculated density (black).`, { fontSize: 15, color: C.accent5 });
 }
 
 // ============================ 5. Three options ============================
@@ -187,14 +231,14 @@ divider("Why Metropolis–Hastings?", "The intuition first, then the maths",
 
 // ============================ 6. Hiker ============================
 {
-  const s = content("The intuition: a hiker in fog", "How MH works",
-    "Imagine a hiker on a mountain range in thick fog. They can't see the map. They can only compare the height where they stand with the height of a spot they are thinking of stepping to. Rule: if the new spot is higher, go. If it is lower, go anyway with probability new height over old height. Repeat. Two consequences. First, the hiker ends up spending time at each place in proportion to its height, so a histogram of their footsteps IS the posterior. Second, they only ever use a ratio of heights. The total area under the landscape, the normalizing constant, which we can't compute, cancels out. That's why MH is the standard tool for Bayesian problems.");
+  const s = content("How does one Metropolis–Hastings step work?", "The simulation",
+    "Suppose I am at a frequency that fits fairly well. I propose a different frequency. In this simulation the proposal rule is symmetric: it is equally easy to propose either direction between two allowed frequencies. If the new frequency has a higher posterior density, I accept it. If its density is half as high, I flip a fair coin. On a rejection I stay where I am. Either way I write down my current frequency. This produces a sequence of samples. The ratio works even when I know the density only up to a constant, because the constant cancels.\n\nSource: metropolis_hastings in stellar_mh.py.");
   const steps = [
-    ["1", "Stand at a period f"],
-    ["2", "Propose a step to f′"],
-    ["3", "Higher? Always move"],
-    ["4", "Lower? Move with probability (height at f′) ÷ (height at f)"],
-    ["5", "Repeat thousands of times"],
+    ["1", "Start at a frequency f."],
+    ["2", "Propose a new frequency f′."],
+    ["3", "If its posterior density is higher, move."],
+    ["4", "If its density is half as high, move half the time."],
+    ["5", "Record the current frequency, even after a rejection."],
   ];
   steps.forEach(([n, t], i) => {
     const y = 1.6 + i * 0.85;
@@ -204,12 +248,24 @@ divider("Why Metropolis–Hastings?", "The intuition first, then the maths",
   });
   eq(s, 7.1, 1.6, 5.6, 1.3, "α = min(1, π(f′) / π(f))", 26);
   card(s, 7.1, 3.15, 5.6, 2.95);
-  label(s, 7.35, 3.3, 5.1, 2.7, "Why it works\n\n• Time spent at a period ∝ its height → the footsteps ARE the posterior\n\n• Only a ratio of heights is used, so the unknown total area cancels", { fontSize: 16 });
+  label(s, 7.35, 3.3, 5.1, 2.7, "Here π(f) is the posterior density at the current frequency. α is the chance I accept the proposal. I only need a ratio, so the unknown normalizing constant cancels.", { fontSize: 16 });
+}
+
+// Compare interval probabilities to the time the simulated chains spent there.
+{
+  const s = content("What does a stationary distribution mean here?", "Checking the sampler",
+    "Suppose I draw a starting frequency from the posterior, then take one Metropolis–Hastings step. My new frequency could be different, but it still follows the same posterior distribution. That is stationarity. A real chain starts at a frequency I choose, so I still need to check that it has explored enough. On a fine grid I calculated that about 41 percent of the posterior probability sits in the range around 0.37 cycles per day. Over a long, well-explored run, I would therefore expect about 41 out of every 100 recorded steps in that range, on average. In the saved run, four chains with occasional long jumps spent about 45 percent of their retained steps there. The difference shows that a finite run gives an estimate.\n\nSources: results.json, II_masses.grid and II_masses.mix. The interval is 1/2.7 plus or minus 0.02 cycles per day. The estimate pools 440,000 recorded steps after warm-up across four chains.");
+  label(s, M, 1.52, 12.0, 0.95, "If my starting frequency follows the posterior, one more MH step preserves that distribution.", { fontSize: 22, bold: true });
+  label(s, M, 2.63, 12.0, 0.60, "For the 40-night simulation, look between 0.35 and 0.39 cycles per day, around the true 2.7-day period.", { fontSize: 18 });
+  const target = pct(R.II_masses.grid[0]), measured = pct(R.II_masses.mix[0]);
+  stat(s, M, 3.52, 5.6, target, "of the model’s probability lies in this frequency range (fine grid).", C.text2);
+  stat(s, 6.9, 3.52, 5.55, measured, "of recorded MH steps fell in the same range after warm-up.", C.accent2);
+  label(s, M, 5.65, 12.0, 0.92, "Over a long run, I expect about 41 of every 100 steps in this range if the chain explores the whole distribution.", { fontSize: 19 });
 }
 
 // ============================ 7. Stuck ============================
 {
-  const s = content("The plain hiker gets stuck", "When MH fails",
+  const s = content("Why does the chain get stuck near one frequency?", "When MH fails",
     "Left: four chains with only small steps, on a simulated star whose true frequency is the dashed line. Each chain gets trapped on whichever peak it started near, for tens of thousands of steps. They disagree, which is exactly what R-hat detects. Every chain is still a valid MH chain: the posterior is still its stationary distribution. But stationary is not converged: it would take far too long to get there. Writing the chain out as a matrix and computing its second eigenvalue gives the relaxation time: about 350,000 steps for the plain walk, about 1,000 with occasional long jumps. Right: with 5% long jumps the chains mix and agree.");
   img(s, "regII_traces.png", M, 1.5, 8.3, aspectOf("regII_traces.png"), "Trace plots: random walk stuck vs random walk with jumps mixing");
   stat(s, 9.3, 1.7, 3.4, "≈350,000", "steps to forget the start: small steps only");
@@ -306,9 +362,9 @@ divider("Searching for new stars", "1.7 million stars → 38 candidates",
 // ============================ 15. Takeaways ============================
 {
   const s = content("What Metropolis–Hastings bought us", "Takeaways",
-    "Three things to remember. One: MH turns a best guess into a probability, by spending time at each period in proportion to how believable it is. Two: the posterior's shape decides whether a chain works. Needle-thin peaks separated by deep valleys trap a plain random walk; smart jumps with the Hastings correction fix it. Three: check your chains and your model. Chains that agree aren't enough if the model is too simple.");
+    "Three things to remember. One: MH estimates the probability of a frequency range by counting visits to it. Two: the posterior's shape decides whether a chain works. Needle-thin peaks separated by deep valleys trap a plain random walk; smart jumps with the Hastings correction fix it. Three: check your chains and your model. Chains that agree aren't enough if the model is too simple.");
   const items = [
-    ["From a guess to a probability", "Time spent at a period = how believable it is. Only ratios are needed."],
+    ["From a guess to a probability", "The share of steps in a frequency range estimates its posterior probability."],
     ["Shape decides success", "Needle peaks + deep valleys trap a random walk. Smart jumps + Hastings correction fix it (350× faster)."],
     ["Check chains and model", "R-hat tells you chains agree; calibration tells you the model is honest. Ours: chains fine, model overconfident."],
   ];
