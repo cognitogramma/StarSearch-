@@ -426,6 +426,16 @@ opener("PART FOUR", "Smart jumps, kept fair", "Jumps aimed at likely frequencies
   ], { x: 8.75, y: 2.7, w: 3.9, h: 2.0, fontFace: "Courier New", fontSize: 14, color: INK, paraSpaceAfter: 8, margin: 0, valign: "top" });
 }
 
+{
+  const QA = JSON.parse(fs.readFileSync(path.join(ROOT, "demo", "live_demo_qa.json"), "utf8"));
+  const notes = "Questions people ask during the demo. Full answers:\n\n" + QA.map((q, i) => `${i + 1}. ${q[0]}\n${q[2]}`).join("\n\n") +
+    "\n\nOne sentence to remember: we sample the frequency, and the target is prior times likelihood over frequency, known only up to a constant, which is exactly what MH can handle.";
+  for (const [part, rows] of [["1 of 2", QA.slice(0, 5)], ["2 of 2", QA.slice(5)]]) {
+    const s = slide("Questions during the demo", part, notes);
+    list(s, 2.1, rows.map((q) => [q[0], q[1]]), { gap: 0.9, tw: 5.6, term: 18, desc: 18 });
+  }
+}
+
 // ================================================================ Part five
 opener("PART FIVE", "Real stars", "Known periods, a search of 1.7 million stars, and Gaia DR4.", "Now the same sampler on real survey data.");
 {
