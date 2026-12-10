@@ -1,6 +1,17 @@
-# Writing the MH script live
+# StarSearch live demo
 
-The script to type is `live_mh.py` (about 30 lines). `beginner_mh.py` is the long, fully commented version to study from.
+Everything for the live demo is on this page: how to open it, the code to type, what to say, and answers to likely questions.
+
+## Before you start
+- **Open:** `demo/live_mh.ipynb` in Colab (the "Open in Colab" badge at the top, or *File → Upload notebook*). Keep the first cell (imports) and clear the five code cells, so you type them live.
+- **Fallback:** `demo/live_mh.py` is the same code as one script: `python demo/live_mh.py`. The filled-in notebook is your answer key.
+- **Study version:** `demo/beginner_mh.py` explains every line in comments.
+- **Setup cell (already there):**
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(3)
+```
 
 **The one idea to say first:** "MH needs two things: a target I can evaluate up to a constant, and a proposal. So I write the target first, look at it, and let what I see decide the proposal."
 
@@ -61,6 +72,42 @@ kept = np.array(chain[20000:])
 plt.hist(kept, bins=np.arange(0.02, 1.5, 0.004), density=True); plt.plot(grid, exact, "k"); plt.show()
 ```
 **Say:** "Drop the warm-up, then compare the histogram with the target. They match, and the main peak gives about 2.73 days, against a true 2.7."
+
+
+## Questions during the demo
+Say the short answer first; add the rest if they want more.
+
+**1. What are we sampling?**  
+*One frequency f.* One sample is one frequency f, in cycles per day; the period is 1/f. The 40 measurements stay fixed. What the chain moves around is our guess for the frequency.
+
+**2. What is the target distribution?**  
+*π(f) = C × prior(f) × likelihood(f).* The posterior over frequency. Prior: flat on 0.02–1.5 cycles per day (periods 0.67–50 days). Likelihood: how well a sine wave at f fits the data with Gaussian noise, so log-likelihood = −misfit/2. C is a constant we never compute.
+
+**3. Why frequency and not period?**  
+*Peaks are equally wide in f.* In frequency every peak is about 1 / time span wide. In period, short periods give very narrow peaks and long periods very wide ones, so one step size could not suit them all.
+
+**4. Why not compute the posterior directly?**  
+*C cancels in MH.* Normalising needs C, a sum over every frequency. MH only uses the ratio π(f′)/π(f), so C cancels. Here it is one-dimensional, so a grid works as an answer key; real stars have tens of thousands of very narrow peaks.
+
+**5. What happens to a, b and c?**  
+*Fitted (integrated out) for each f.* They set the wave's height, timing and mean brightness. For each f we fit the best a, b, c by least squares, so the target depends on f alone. The exact version integrates them out, adding a small log-det term.
+
+**6. What is the proposal?**  
+*80% small steps, 20% jumps.* 80%: a small Gaussian step about one peak's width. 20%: a jump to a random frequency anywhere in the range. Both are symmetric, so no Hastings correction is needed.
+
+**7. What is the acceptance rule?**  
+*min(1, π(f′)/π(f)).* Accept with probability min(1, π(f′)/π(f)). Uphill moves are always accepted; downhill moves only sometimes.
+
+**8. Why record f again after a rejection?**  
+*That is how good spots get weight.* Staying put is how a good frequency gets its extra weight. If you skip it, the histogram no longer matches the target.
+
+**9. How do you know it worked?**  
+*Histogram matches the exact curve.* Drop the first 20% as warm-up, compare the histogram with the exact curve, and the period comes out at about 2.73 days against a true 2.7.
+
+**10. Why do we need the jumps?**  
+*Several peaks trap small steps.* Observing once a night creates alias peaks. Small steps get stuck on the first peak they reach. Show it: set the jump chance to 0 and rerun.
+
+**If you remember one sentence:** we sample the frequency, and the target is prior times likelihood over frequency, known only up to a constant, which is exactly what MH can handle.
 
 ## If they ask "what if…"
 | Change | What happens (you can show it live) |

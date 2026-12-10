@@ -416,13 +416,13 @@ opener("PART FOUR", "Smart jumps, kept fair", "Jumps aimed at likely frequencies
     { y: 1.5, colW: [2.2, 4.8, 4.83], rowH: 0.5, fontSize: 14 });
 }
 {
-  const s = slide("Live demo", "demo/MH_live_demo.ipynb  ·  Kernel → Restart & Run All, under a minute",
-    "Open the notebook and run everything; it takes under a minute. Walk through each cell. If there is time, change SEED or the number of nights and rerun. Keep the rendered notebook open as a fallback.");
-  list(s, 2.2, [["01  The data", "a synthetic star: 40 nights, no visible wave"], ["02  Exact posterior", "two nearly equal peaks near 0.37 and 0.63"], ["03  Small steps", "four chains trapped; R-hat ≈ 10"], ["04  Add jumps", "uniform: 1.16 · aimed + Hastings: 1.00, right shares"], ["05  Drop the correction", "chains agree on the wrong answer"]], { gap: 0.88, tw: 3.2, w: 7.4, term: 18, desc: 15 });
-  text(s, "CODE", { x: 8.75, y: 2.3, w: 3.8, h: 0.3, fontSize: 12, color: MUTED, charSpacing: 4 });
+  const s = slide("Live demo: writing the sampler", "demo/live_mh.ipynb in Colab  ·  everything we need is in demo/LIVE_DEMO.md",
+    "Type the five blocks live in Colab, running each before the next. Talking points and answers to likely questions are in demo/LIVE_DEMO.md. Fallback: python demo/live_mh.py.");
+  list(s, 2.2, [["1  Data", "a fake star, period 2.7 days, seen on 40 nights"], ["2  Target", "log of prior × likelihood over frequency f; no constant C"], ["3  Look", "the exact curve on a grid: narrow peaks, several of them"], ["4  MH", "propose, compare, accept or stay, record"], ["5  Check", "histogram vs the exact curve; period ≈ 2.73 days"]], { gap: 0.88, tw: 2.4, w: 7.4, term: 18, desc: 15 });
+  text(s, "FILES", { x: 8.75, y: 2.3, w: 3.8, h: 0.3, fontSize: 12, color: MUTED, charSpacing: 4 });
   s.addText([
-    { text: "demo/MH_live_demo.ipynb", options: { breakLine: true } }, { text: "stellar_mh.py", options: { breakLine: true } },
-    { text: "starsearch/sampler.py", options: { breakLine: true } }, { text: "starsearch/basins.py" },
+    { text: "demo/live_mh.ipynb", options: { breakLine: true } }, { text: "demo/live_mh.py", options: { breakLine: true } },
+    { text: "demo/LIVE_DEMO.md", options: { breakLine: true } }, { text: "demo/beginner_mh.py" },
   ], { x: 8.75, y: 2.7, w: 3.9, h: 2.0, fontFace: "Courier New", fontSize: 14, color: INK, paraSpaceAfter: 8, margin: 0, valign: "top" });
 }
 
