@@ -87,6 +87,26 @@ def stars_in(path, batch_size=4000):
         yield out
 
 
+def fetch_parallel(url, dst, parts=8):
+    """Download in byte ranges over several connections (much faster from IRSA than one stream)."""
+    size = int(urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60).headers["Content-Length"])
+    edges = np.linspace(0, size, parts + 1).astype(int)
+    with open(dst, "wb") as f:
+        f.truncate(size)
+    def get(i):
+        req = urllib.request.Request(url, headers={"Range": f"bytes={edges[i]}-{edges[i + 1] - 1}"})
+        got = 0
+        with urllib.request.urlopen(req, timeout=600) as r, open(dst, "r+b") as f:
+            f.seek(edges[i])
+            while chunk := r.read(1 << 22):        # stream 4 MB at a time
+                f.write(chunk); got += len(chunk)
+        if got != edges[i + 1] - edges[i]:
+            raise IOError("short read")
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(parts) as ex:
+        list(ex.map(get, range(parts)))
+
+
 def downloader(files, q):
     for rel in files:
         name = os.path.basename(rel)
@@ -96,7 +116,7 @@ def downloader(files, q):
         for attempt in range(4):
             try:
                 if not os.path.exists(dst):
-                    urllib.request.urlretrieve(BASE + rel, dst + ".part"); os.replace(dst + ".part", dst)
+                    fetch_parallel(BASE + rel, dst + ".part"); os.replace(dst + ".part", dst)
                 break
             except Exception:
                 time.sleep(10 * (attempt + 1))
